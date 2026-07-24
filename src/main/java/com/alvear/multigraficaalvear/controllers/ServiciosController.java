@@ -106,16 +106,42 @@ public class ServiciosController implements Initializable {
     @FXML
     private void agregarServicio() {
         try {
+            String nombreIngresado = txtNombre.getText().trim();
+            if (nombreIngresado.isEmpty()) {
+                mostrarAlerta("El nombre del servicio es obligatorio.");
+                return;
+            }
+
+            // Validamos si ya existe un servicio con el mismo nombre
+            boolean yaExiste = listaServicios.stream()
+                    .anyMatch(s -> s.getNombre().equalsIgnoreCase(nombreIngresado));
+
+            if (yaExiste) {
+                Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+                alert.setTitle("Servicio duplicado");
+                alert.setHeaderText(null);
+                alert.setContentText("Ya existe un servicio registrado con el nombre \"" + nombreIngresado + "\". ¿Desea continuar de todas formas?");
+                
+                ButtonType btnSi = new ButtonType("Sí, continuar", ButtonType.OK.getButtonData());
+                ButtonType btnNo = new ButtonType("No, cancelar", ButtonType.CANCEL.getButtonData());
+                alert.getButtonTypes().setAll(btnSi, btnNo);
+
+                java.util.Optional<ButtonType> resultado = alert.showAndWait();
+                if (resultado.isPresent() && resultado.get() == btnNo) {
+                    return; // El usuario decidió cancelar
+                }
+            }
+
             double precio = FormatoUtil.obtenerValor(txtPrecioSugerido);
             
             Servicio servicio = new Servicio();
-            servicio.setNombre(txtNombre.getText());
-            servicio.setCategoria(txtCategoria.getText());
+            servicio.setNombre(nombreIngresado);
+            servicio.setCategoria(txtCategoria.getText().trim());
             servicio.setPrecioSugerido(precio);
 
             servicioDAO.insertar(servicio);
             limpiarCampos();
-            cargarTabla(); // Esto ahora refresca la tabla al instante sin romperla
+            cargarTabla();
             mostrarAlerta("Servicio agregado correctamente.");
         } catch (NumberFormatException e) {
             mostrarAlerta("El precio sugerido debe ser un número válido.");
@@ -127,10 +153,36 @@ public class ServiciosController implements Initializable {
         Servicio servicioSeleccionado = tblServicios.getSelectionModel().getSelectedItem();
         if (servicioSeleccionado != null) {
             try {
+                String nombreIngresado = txtNombre.getText().trim();
+                if (nombreIngresado.isEmpty()) {
+                    mostrarAlerta("El nombre del servicio no puede estar vacío.");
+                    return;
+                }
+
+                // Validamos si ya existe OTRO servicio con el mismo nombre (excluyendo el que estamos editando)
+                boolean yaExiste = listaServicios.stream()
+                        .anyMatch(s -> s.getNombre().equalsIgnoreCase(nombreIngresado) && s.getId() != servicioSeleccionado.getId());
+
+                if (yaExiste) {
+                    Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+                    alert.setTitle("Servicio duplicado");
+                    alert.setHeaderText(null);
+                    alert.setContentText("Ya existe otro servicio registrado con el nombre \"" + nombreIngresado + "\". ¿Desea continuar de todas formas?");
+                    
+                    ButtonType btnSi = new ButtonType("Sí, continuar", ButtonType.OK.getButtonData());
+                    ButtonType btnNo = new ButtonType("No, cancelar", ButtonType.CANCEL.getButtonData());
+                    alert.getButtonTypes().setAll(btnSi, btnNo);
+
+                    java.util.Optional<ButtonType> resultado = alert.showAndWait();
+                    if (resultado.isPresent() && resultado.get() == btnNo) {
+                        return; // El usuario decidió cancelar
+                    }
+                }
+
                 double precio = FormatoUtil.obtenerValor(txtPrecioSugerido);
                 
-                servicioSeleccionado.setNombre(txtNombre.getText());
-                servicioSeleccionado.setCategoria(txtCategoria.getText());
+                servicioSeleccionado.setNombre(nombreIngresado);
+                servicioSeleccionado.setCategoria(txtCategoria.getText().trim());
                 servicioSeleccionado.setPrecioSugerido(precio);
 
                 servicioDAO.actualizar(servicioSeleccionado);

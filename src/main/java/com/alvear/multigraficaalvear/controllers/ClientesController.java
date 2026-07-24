@@ -6,10 +6,13 @@ import com.alvear.multigraficaalvear.utils.FormatoUtil;
 
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
@@ -26,6 +29,7 @@ public class ClientesController implements Initializable {
     @FXML private TextField txtTelefonoAlternativo;
     @FXML private TextField txtCuit;
     @FXML private TextField txtCorreo;
+    @FXML private TextField txtBuscar; // El buscador que faltaba
 
     // --- BOTONES ---
     @FXML private Button btnGuardar;
@@ -51,7 +55,6 @@ public class ClientesController implements Initializable {
 
     @Override
     public void initialize(URL url, ResourceBundle resourceBundle) {
-        // Enlazamos las columnas con los nuevos atributos del modelo
         colId.setCellValueFactory(cellData -> new javafx.beans.property.SimpleObjectProperty<>(cellData.getValue().getId()));
         colNombreEmpresa.setCellValueFactory(cellData -> new javafx.beans.property.SimpleStringProperty(cellData.getValue().getNombreEmpresa()));
         colEncargado.setCellValueFactory(cellData -> new javafx.beans.property.SimpleStringProperty(cellData.getValue().getEncargado()));
@@ -64,6 +67,11 @@ public class ClientesController implements Initializable {
 
         FormatoUtil.aplicarFormatoMayusculas(txtNombreEmpresa);
         FormatoUtil.aplicarFormatoMayusculas(txtEncargado);
+
+        // Escuchador del Buscador en tiempo real
+        txtBuscar.textProperty().addListener((observable, valorViejo, valorNuevo) -> {
+            filtrarTabla(valorNuevo);
+        });
 
         // Escuchador para cuando hacen clic en la tabla
         tblClientes.getSelectionModel().selectedItemProperty().addListener((obs, oldSelection, newSelection) -> {
@@ -80,25 +88,66 @@ public class ClientesController implements Initializable {
 
     private void cargarTabla() {
         listaClientes = FXCollections.observableArrayList(clienteDAO.obtenerTodos());
-        tblClientes.setItems(listaClientes);
+        filtrarTabla(txtBuscar.getText()); // Mantiene el filtro actual al recargar
+    }
+
+    private void filtrarTabla(String filtro) {
+        if (listaClientes == null) return;
+
+        FilteredList<Cliente> datosFiltrados = new FilteredList<>(listaClientes, b -> true);
+
+        if (filtro != null && !filtro.trim().isEmpty()) {
+            String busqueda = filtro.toLowerCase();
+            datosFiltrados.setPredicate(cliente -> {
+                boolean coincideEmpresa = cliente.getNombreEmpresa() != null && cliente.getNombreEmpresa().toLowerCase().contains(busqueda);
+                boolean coincideEncargado = cliente.getEncargado() != null && cliente.getEncargado().toLowerCase().contains(busqueda);
+                
+                return coincideEmpresa || coincideEncargado;
+            });
+        }
+
+        SortedList<Cliente> datosOrdenados = new SortedList<>(datosFiltrados);
+        datosOrdenados.comparatorProperty().bind(tblClientes.comparatorProperty());
+        
+        tblClientes.setItems(datosOrdenados);
+        tblClientes.refresh();
     }
 
     @FXML
     private void guardarCliente() {
-        if (txtNombreEmpresa.getText().trim().isEmpty()) {
+        String nombreEmpresa = txtNombreEmpresa.getText().trim();
+        if (nombreEmpresa.isEmpty()) {
             mostrarAlerta("El Nombre de la Empresa es obligatorio.");
             return; 
         }
 
+        boolean yaExiste = listaClientes.stream()
+                .anyMatch(c -> c.getNombreEmpresa().equalsIgnoreCase(nombreEmpresa));
+
+        if (yaExiste) {
+            Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+            alert.setTitle("Cliente duplicado");
+            alert.setHeaderText(null);
+            alert.setContentText("Ya existe un cliente registrado con la empresa \"" + nombreEmpresa + "\". ¿Desea continuar de todas formas?");
+            
+            ButtonType btnSi = new ButtonType("Sí, continuar", ButtonType.OK.getButtonData());
+            ButtonType btnNo = new ButtonType("No, cancelar", ButtonType.CANCEL.getButtonData());
+            alert.getButtonTypes().setAll(btnSi, btnNo);
+
+            java.util.Optional<ButtonType> resultado = alert.showAndWait();
+            if (resultado.isPresent() && resultado.get() == btnNo) {
+                return; 
+            }
+        }
+
         Cliente cliente = new Cliente();
-        cliente.setNombreEmpresa(txtNombreEmpresa.getText().trim());
+        cliente.setNombreEmpresa(nombreEmpresa);
         cliente.setEncargado(txtEncargado.getText().trim());
         cliente.setTelefono(txtTelefono.getText().trim());
         cliente.setTelefonoAlternativo(txtTelefonoAlternativo.getText().trim());
         cliente.setCuit(txtCuit.getText().trim());
         cliente.setCorreo(txtCorreo.getText().trim());
 
-        // AHORA EVALUAMOS SI SE GUARDÓ REALMENTE
         boolean exito = clienteDAO.insertar(cliente);
         
         if (exito) {
@@ -114,12 +163,32 @@ public class ClientesController implements Initializable {
     private void modificarCliente() {
         Cliente clienteSeleccionado = tblClientes.getSelectionModel().getSelectedItem();
         if (clienteSeleccionado != null) {
-            if (txtNombreEmpresa.getText().trim().isEmpty()) {
+            String nombreEmpresa = txtNombreEmpresa.getText().trim();
+            if (nombreEmpresa.isEmpty()) {
                 mostrarAlerta("El Nombre de la Empresa no puede estar vacío.");
                 return;
             }
 
-            clienteSeleccionado.setNombreEmpresa(txtNombreEmpresa.getText().trim());
+            boolean yaExiste = listaClientes.stream()
+                    .anyMatch(c -> c.getNombreEmpresa().equalsIgnoreCase(nombreEmpresa) && c.getId() != clienteSeleccionado.getId());
+
+            if (yaExiste) {
+                Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+                alert.setTitle("Cliente duplicado");
+                alert.setHeaderText(null);
+                alert.setContentText("Ya existe otro cliente registrado con la empresa \"" + nombreEmpresa + "\". ¿Desea continuar de todas formas?");
+                
+                ButtonType btnSi = new ButtonType("Sí, continuar", ButtonType.OK.getButtonData());
+                ButtonType btnNo = new ButtonType("No, cancelar", ButtonType.CANCEL.getButtonData());
+                alert.getButtonTypes().setAll(btnSi, btnNo);
+
+                java.util.Optional<ButtonType> resultado = alert.showAndWait();
+                if (resultado.isPresent() && resultado.get() == btnNo) {
+                    return; 
+                }
+            }
+
+            clienteSeleccionado.setNombreEmpresa(nombreEmpresa);
             clienteSeleccionado.setEncargado(txtEncargado.getText().trim());
             clienteSeleccionado.setTelefono(txtTelefono.getText().trim());
             clienteSeleccionado.setTelefonoAlternativo(txtTelefonoAlternativo.getText().trim());
@@ -158,6 +227,7 @@ public class ClientesController implements Initializable {
         }
     }
 
+    @FXML
     private void limpiarCampos() {
         txtNombreEmpresa.clear();
         txtEncargado.clear();
@@ -165,6 +235,7 @@ public class ClientesController implements Initializable {
         txtTelefonoAlternativo.clear();
         txtCuit.clear();
         txtCorreo.clear();
+        txtBuscar.clear();
         tblClientes.getSelectionModel().clearSelection();
     }
 
