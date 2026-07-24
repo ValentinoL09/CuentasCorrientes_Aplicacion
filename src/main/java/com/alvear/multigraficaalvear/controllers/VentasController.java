@@ -375,6 +375,11 @@ public class VentasController implements Initializable {
             }
         }
 
+        if (montoRecibido > total) {
+            mostrarAlerta("El monto recibido no puede ser mayor al total de la venta ($" + total + ").", Alert.AlertType.WARNING);
+            return;
+        }
+
         LocalDate fechaSeleccionada = dpFechaVenta.getValue() != null ? dpFechaVenta.getValue() : LocalDate.now();
 
         Venta v = new Venta();
