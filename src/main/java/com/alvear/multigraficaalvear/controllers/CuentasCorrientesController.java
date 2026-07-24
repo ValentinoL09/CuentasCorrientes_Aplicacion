@@ -12,25 +12,39 @@ import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.DateCell;
+import javafx.scene.control.DatePicker;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.cell.PropertyValueFactory;
 import com.alvear.multigraficaalvear.utils.FormatoUtil;
 
 import java.net.URL;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
 import java.util.ResourceBundle;
 import java.util.stream.Collectors;
 
 public class CuentasCorrientesController implements Initializable {
 
+    // --- TABLA MAESTRA (VENTAS) ---
     @FXML private TableView<Venta> tblVentas;
     @FXML private TableColumn<Venta, Integer> colIdVenta;
-    @FXML private TableColumn<Venta, String> colCliente; // Cambiamos de Integer a String
+    @FXML private TableColumn<Venta, String> colCliente; 
     @FXML private TableColumn<Venta, Double> colTotal;
     @FXML private TableColumn<Venta, Double> colRecibido;
     @FXML private TableColumn<Venta, Double> colSaldoPendiente;
+    
+    // --- TABLA DETALLE (PAGOS) ---
+    @FXML private TableView<Pago> tblPagos;
+    @FXML private TableColumn<Pago, String> colPagoFecha;
+    @FXML private TableColumn<Pago, Double> colPagoMonto;
+
+    // --- CONTROLES DE PAGO ---
+    @FXML private DatePicker dpFechaPago; // Nuevo DatePicker
     @FXML private TextField txtMontoPagar;
     @FXML private Button btnRegistrarPago;
 
@@ -46,10 +60,7 @@ public class CuentasCorrientesController implements Initializable {
     @Override
     public void initialize(URL url, ResourceBundle resourceBundle) {
         colIdVenta.setCellValueFactory(new PropertyValueFactory<>("id"));
-        
-        // Extraemos el nombre del cliente en lugar del ID
         colCliente.setCellValueFactory(cellData -> new SimpleStringProperty(cellData.getValue().getNombreCliente()));
-        
         colTotal.setCellValueFactory(new PropertyValueFactory<>("montoTotal"));
         colRecibido.setCellValueFactory(new PropertyValueFactory<>("montoRecibido"));
         colSaldoPendiente.setCellValueFactory(cellData -> {
@@ -57,9 +68,39 @@ public class CuentasCorrientesController implements Initializable {
             return new SimpleDoubleProperty(saldo).asObject();
         });
 
-        cargarTabla();
+        colPagoFecha.setCellValueFactory(cellData -> new SimpleStringProperty(cellData.getValue().getFecha().toString()));
+        colPagoMonto.setCellValueFactory(new PropertyValueFactory<>("montoPagado"));
 
+        configurarColumnaDinero(colTotal);
+        configurarColumnaDinero(colRecibido);
+        configurarColumnaDinero(colSaldoPendiente);
+        configurarColumnaDinero(colPagoMonto);
+
+        tblVentas.getSelectionModel().selectedItemProperty().addListener((obs, oldSel, newSel) -> {
+            if (newSel != null) {
+                cargarHistorialDePagos(newSel.getId());
+            } else {
+                tblPagos.getItems().clear();
+            }
+        });
+
+        cargarTabla();
         FormatoUtil.aplicarFormatoNumerico(txtMontoPagar);
+        
+        // Seteamos la fecha de hoy por defecto al iniciar
+        dpFechaPago.setValue(LocalDate.now());
+
+        // Restringir el DatePicker para que no permita seleccionar fechas futuras
+        dpFechaPago.setDayCellFactory(picker -> new DateCell() {
+            @Override
+            public void updateItem(LocalDate date, boolean empty) {
+                super.updateItem(date, empty);
+                if (date.isAfter(LocalDate.now())) {
+                    setDisable(true);
+                    setStyle("-fx-background-color: #e0e0e0;"); // Color gris para los días bloqueados
+                }
+            }
+        });
     }
 
     private void cargarTabla() {
@@ -69,6 +110,11 @@ public class CuentasCorrientesController implements Initializable {
                         .collect(Collectors.toList())
         );
         tblVentas.setItems(listaVentasImpagas);
+    }
+
+    private void cargarHistorialDePagos(int ventaId) {
+        ObservableList<Pago> listaPagos = FXCollections.observableArrayList(pagoDAO.obtenerPorVenta(ventaId));
+        tblPagos.setItems(listaPagos);
     }
 
     @FXML
@@ -81,7 +127,6 @@ public class CuentasCorrientesController implements Initializable {
 
         double montoPagar;
         try {
-            // NUEVO: Usamos la herramienta para limpiar el punto antes de convertir a número
             montoPagar = FormatoUtil.obtenerValor(txtMontoPagar);
         } catch (NumberFormatException e) {
             mostrarAlerta("El monto a pagar debe ser un numero valido.", Alert.AlertType.WARNING);
@@ -99,17 +144,25 @@ public class CuentasCorrientesController implements Initializable {
             return;
         }
 
+        // Tomamos la fecha del DatePicker (si lo borraron, forzamos a hoy para que no explote)
+        LocalDate fechaSeleccionada = dpFechaPago.getValue() != null ? dpFechaPago.getValue() : LocalDate.now();
+
         Pago pago = new Pago();
         pago.setVentaId(ventaSeleccionada.getId());
         pago.setMontoPagado(montoPagar);
-        pago.setFecha(LocalDate.now());
+        pago.setFecha(fechaSeleccionada);
         pagoDAO.insertar(pago);
 
         ventaSeleccionada.setMontoRecibido(ventaSeleccionada.getMontoRecibido() + montoPagar);
         ventaDAO.actualizar(ventaSeleccionada);
 
         txtMontoPagar.clear();
+        dpFechaPago.setValue(LocalDate.now()); // Reseteamos el calendario a hoy
+        
+        int idVentaActual = ventaSeleccionada.getId();
         cargarTabla();
+        cargarHistorialDePagos(idVentaActual);
+        
         mostrarAlerta("Pago registrado correctamente.", Alert.AlertType.INFORMATION);
     }
 
@@ -119,5 +172,22 @@ public class CuentasCorrientesController implements Initializable {
         alert.setHeaderText(null);
         alert.setContentText(mensaje);
         alert.showAndWait();
+    }
+
+    private <T> void configurarColumnaDinero(TableColumn<T, Double> columna) {
+        columna.setCellFactory(col -> new TableCell<T, Double>() {
+            @Override
+            protected void updateItem(Double item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                } else {
+                    DecimalFormatSymbols simbolos = new DecimalFormatSymbols();
+                    simbolos.setGroupingSeparator('.');
+                    DecimalFormat formato = new DecimalFormat("#,###", simbolos);
+                    setText("$ " + formato.format(item));
+                }
+            }
+        });
     }
 }

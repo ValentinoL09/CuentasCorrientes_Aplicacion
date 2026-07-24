@@ -122,6 +122,18 @@ public class VentasController implements Initializable {
             }
         });
 
+        // Restringir el DatePicker de ventas para que no permita fechas futuras
+        dpFechaVenta.setDayCellFactory(picker -> new DateCell() {
+            @Override
+            public void updateItem(LocalDate date, boolean empty) {
+                super.updateItem(date, empty);
+                if (date.isAfter(LocalDate.now())) {
+                    setDisable(true);
+                    setStyle("-fx-background-color: #e0e0e0;");
+                }
+            }
+        });
+
         mostrarNuevaVenta();
     }
 
