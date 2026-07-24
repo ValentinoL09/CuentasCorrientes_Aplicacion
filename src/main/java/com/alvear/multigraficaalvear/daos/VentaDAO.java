@@ -35,15 +35,15 @@ public class VentaDAO {
                 return rs.getInt(1);
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            System.err.println("ERROR SQL AL INSERTAR VENTA: " + e.getMessage());
         }
         return -1;
     }
 
     public List<Venta> obtenerTodas() {
         List<Venta> ventas = new ArrayList<>();
-        // INNER JOIN para vincular la venta con el cliente y obtener su nombre real
-        String sql = "SELECT v.*, c.nombre_cliente AS nombre_cliente FROM ventas v INNER JOIN clientes c ON v.cliente_id = c.id ORDER BY v.id DESC";
+        // CORRECCIÓN: Traemos c.nombre_empresa y lo renombramos a nombre_cliente para que Java lo entienda
+        String sql = "SELECT v.*, c.nombre_empresa AS nombre_cliente FROM ventas v INNER JOIN clientes c ON v.cliente_id = c.id ORDER BY v.id DESC";
         
         try (PreparedStatement stmt = connection.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
@@ -56,11 +56,11 @@ public class VentaDAO {
                 venta.setMontoRecibido(rs.getDouble("monto_recibido"));
                 venta.setFecha(LocalDate.parse(rs.getString("fecha")));
                 venta.setDetalle(rs.getString("detalle"));
-                venta.setNombreCliente(rs.getString("nombre_cliente")); // Guardamos el nombre extraído
+                venta.setNombreCliente(rs.getString("nombre_cliente")); // Usa el ALIAS del SQL
                 ventas.add(venta);
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            System.err.println("ERROR SQL AL OBTENER TODAS LAS VENTAS: " + e.getMessage());
         }
         return ventas;
     }
@@ -77,14 +77,14 @@ public class VentaDAO {
             stmt.setInt(7, venta.getId());
             stmt.executeUpdate();
         } catch (SQLException e) {
-            e.printStackTrace();
+            System.err.println("ERROR SQL AL ACTUALIZAR VENTA: " + e.getMessage());
         }
     }
 
     public List<Venta> obtenerPorCliente(int clienteId) {
         List<Venta> ventas = new ArrayList<>();
-        // También le ponemos el INNER JOIN por si alguna vez querés ver el nombre del cliente desde acá
-        String sql = "SELECT v.*, c.nombre_cliente AS nombre_cliente FROM ventas v INNER JOIN clientes c ON v.cliente_id = c.id WHERE v.cliente_id = ?";
+        // CORRECCIÓN: Lo mismo acá para las cuentas corrientes, cambiamos c.nombre_cliente por c.nombre_empresa
+        String sql = "SELECT v.*, c.nombre_empresa AS nombre_cliente FROM ventas v INNER JOIN clientes c ON v.cliente_id = c.id WHERE v.cliente_id = ?";
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setInt(1, clienteId);
             try (ResultSet rs = stmt.executeQuery()) {
@@ -102,7 +102,7 @@ public class VentaDAO {
                 }
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            System.err.println("ERROR SQL AL OBTENER VENTAS DEL CLIENTE: " + e.getMessage());
         }
         return ventas;
     }

@@ -85,10 +85,9 @@ public class ClientesController implements Initializable {
 
     @FXML
     private void guardarCliente() {
-        // VALIDACIÓN: Obligamos a que pongan el nombre de la empresa
         if (txtNombreEmpresa.getText().trim().isEmpty()) {
             mostrarAlerta("El Nombre de la Empresa es obligatorio.");
-            return; // Corta la ejecución acá, no guarda nada
+            return; 
         }
 
         Cliente cliente = new Cliente();
@@ -99,18 +98,22 @@ public class ClientesController implements Initializable {
         cliente.setCuit(txtCuit.getText().trim());
         cliente.setCorreo(txtCorreo.getText().trim());
 
-        clienteDAO.insertar(cliente);
-        limpiarCampos();
-        cargarTabla();
-        mostrarAlerta("Cliente guardado correctamente.");
+        // AHORA EVALUAMOS SI SE GUARDÓ REALMENTE
+        boolean exito = clienteDAO.insertar(cliente);
+        
+        if (exito) {
+            limpiarCampos();
+            cargarTabla();
+            mostrarAlerta("Cliente guardado correctamente.");
+        } else {
+            mostrarAlerta("Error en la Base de Datos. Revisa la consola de VS Code para ver el error exacto.");
+        }
     }
 
     @FXML
     private void modificarCliente() {
         Cliente clienteSeleccionado = tblClientes.getSelectionModel().getSelectedItem();
         if (clienteSeleccionado != null) {
-            
-            // VALIDACIÓN también al modificar
             if (txtNombreEmpresa.getText().trim().isEmpty()) {
                 mostrarAlerta("El Nombre de la Empresa no puede estar vacío.");
                 return;
@@ -123,10 +126,15 @@ public class ClientesController implements Initializable {
             clienteSeleccionado.setCuit(txtCuit.getText().trim());
             clienteSeleccionado.setCorreo(txtCorreo.getText().trim());
 
-            clienteDAO.actualizar(clienteSeleccionado);
-            limpiarCampos();
-            cargarTabla();
-            mostrarAlerta("Cliente modificado correctamente.");
+            boolean exito = clienteDAO.actualizar(clienteSeleccionado);
+            
+            if (exito) {
+                limpiarCampos();
+                cargarTabla();
+                mostrarAlerta("Cliente modificado correctamente.");
+            } else {
+                mostrarAlerta("Error al modificar en la Base de Datos. Revisa la consola.");
+            }
         } else {
             mostrarAlerta("Por favor, seleccione un cliente de la tabla.");
         }
@@ -136,10 +144,15 @@ public class ClientesController implements Initializable {
     private void eliminarCliente() {
         Cliente clienteSeleccionado = tblClientes.getSelectionModel().getSelectedItem();
         if (clienteSeleccionado != null) {
-            clienteDAO.eliminar(clienteSeleccionado.getId());
-            limpiarCampos();
-            cargarTabla();
-            mostrarAlerta("Cliente eliminado correctamente.");
+            boolean exito = clienteDAO.eliminar(clienteSeleccionado.getId());
+            
+            if (exito) {
+                limpiarCampos();
+                cargarTabla();
+                mostrarAlerta("Cliente eliminado correctamente.");
+            } else {
+                mostrarAlerta("Error al eliminar en la Base de Datos (puede que tenga ventas asociadas).");
+            }
         } else {
             mostrarAlerta("Por favor, seleccione un cliente de la tabla.");
         }

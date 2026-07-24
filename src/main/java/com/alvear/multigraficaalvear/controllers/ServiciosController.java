@@ -6,6 +6,8 @@ import com.alvear.multigraficaalvear.utils.FormatoUtil;
 
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.*;
@@ -22,6 +24,9 @@ public class ServiciosController implements Initializable {
     @FXML private TextField txtCategoria;
     @FXML private TextField txtPrecioSugerido;
     
+    // Nuestro nuevo buscador
+    @FXML private TextField txtBuscar; 
+    
     @FXML private Button btnAgregar;
     @FXML private Button btnActualizar;
     @FXML private Button btnEliminar;
@@ -32,7 +37,6 @@ public class ServiciosController implements Initializable {
     @FXML private TableColumn<Servicio, String> colNombre;
     @FXML private TableColumn<Servicio, String> colCategoria;
     @FXML private TableColumn<Servicio, Double> colPrecio;
-    // Ya no declaramos colDetalle acá para limpiar definitivamente ese dato
 
     private final ServicioDAO servicioDAO;
     private ObservableList<Servicio> listaServicios;
@@ -48,10 +52,7 @@ public class ServiciosController implements Initializable {
         colCategoria.setCellValueFactory(new PropertyValueFactory<>("categoria"));
         colPrecio.setCellValueFactory(new PropertyValueFactory<>("precioSugerido"));
 
-        // 1. Aplicamos el formato de dinero (con puntos) a la columna de la tabla
         configurarColumnaDinero(colPrecio);
-
-        cargarTabla();
 
         tblServicios.getSelectionModel().selectedItemProperty().addListener((obs, oldSelection, newSelection) -> {
             if (newSelection != null) {
@@ -61,17 +62,45 @@ public class ServiciosController implements Initializable {
             }
         });
         
-        // Formato numérico mientras se escribe en el TextField
         FormatoUtil.aplicarFormatoNumerico(txtPrecioSugerido); 
-
-        // 2. Aplicamos formato de mayúsculas automáticas
         FormatoUtil.aplicarFormatoMayusculas(txtNombre);
         FormatoUtil.aplicarFormatoMayusculas(txtCategoria);
+
+        // ESCUCHADOR DEL BUSCADOR
+        txtBuscar.textProperty().addListener((observable, valorViejo, valorNuevo) -> {
+            filtrarTabla(valorNuevo);
+        });
+
+        cargarTabla();
     }
 
     private void cargarTabla() {
+        // Traemos datos frescos de la BD
         listaServicios = FXCollections.observableArrayList(servicioDAO.listarTodos());
-        tblServicios.setItems(listaServicios);
+        // Aplicamos el filtro que esté escrito en el buscador
+        filtrarTabla(txtBuscar.getText());
+    }
+
+    private void filtrarTabla(String filtro) {
+        if (listaServicios == null) return;
+
+        FilteredList<Servicio> datosFiltrados = new FilteredList<>(listaServicios, b -> true);
+
+        if (filtro != null && !filtro.trim().isEmpty()) {
+            String busqueda = filtro.toLowerCase();
+            datosFiltrados.setPredicate(servicio -> {
+                boolean coincideNombre = servicio.getNombre() != null && servicio.getNombre().toLowerCase().contains(busqueda);
+                boolean coincideCategoria = servicio.getCategoria() != null && servicio.getCategoria().toLowerCase().contains(busqueda);
+                
+                return coincideNombre || coincideCategoria;
+            });
+        }
+
+        SortedList<Servicio> datosOrdenados = new SortedList<>(datosFiltrados);
+        datosOrdenados.comparatorProperty().bind(tblServicios.comparatorProperty());
+        
+        tblServicios.setItems(datosOrdenados);
+        tblServicios.refresh();
     }
 
     @FXML
@@ -86,10 +115,10 @@ public class ServiciosController implements Initializable {
 
             servicioDAO.insertar(servicio);
             limpiarCampos();
-            cargarTabla();
+            cargarTabla(); // Esto ahora refresca la tabla al instante sin romperla
             mostrarAlerta("Servicio agregado correctamente.");
         } catch (NumberFormatException e) {
-            mostrarAlerta("El precio sugerido debe ser un numero valido.");
+            mostrarAlerta("El precio sugerido debe ser un número válido.");
         }
     }
 
@@ -109,7 +138,7 @@ public class ServiciosController implements Initializable {
                 cargarTabla();
                 mostrarAlerta("Servicio actualizado correctamente.");
             } catch (NumberFormatException e) {
-                mostrarAlerta("El precio sugerido debe ser un numero valido.");
+                mostrarAlerta("El precio sugerido debe ser un número válido.");
             }
         } else {
             mostrarAlerta("Por favor, seleccione un servicio de la tabla.");
@@ -134,6 +163,7 @@ public class ServiciosController implements Initializable {
         txtNombre.clear();
         txtCategoria.clear();
         txtPrecioSugerido.clear();
+        txtBuscar.clear();
         tblServicios.getSelectionModel().clearSelection();
     }
 
@@ -145,7 +175,7 @@ public class ServiciosController implements Initializable {
         alert.showAndWait();
     }
 
-    // --- MÉTODOS DE AYUDA (Fábrica de celdas visuales) ---
+    // Método para los puntos en los precios
     private <T> void configurarColumnaDinero(TableColumn<T, Double> columna) {
         columna.setCellFactory(col -> new TableCell<T, Double>() {
             @Override

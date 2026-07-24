@@ -55,7 +55,7 @@ public class ServicioDAO {
 
     public List<Servicio> listarTodos() {
         List<Servicio> servicios = new ArrayList<>();
-        String sql = "SELECT * FROM servicios";
+        String sql = "SELECT * FROM servicios ORDER BY nombre ASC";
         try (PreparedStatement stmt = connection.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
             while (rs.next()) {

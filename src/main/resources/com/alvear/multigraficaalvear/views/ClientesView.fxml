@@ -63,6 +63,17 @@
                 </children>
             </HBox>
 
+            <!-- BUSCADOR -->
+            <HBox alignment="CENTER_LEFT" spacing="10.0">
+                <children>
+                    <Label styleClass="label-form" text="Buscar:" />
+                    <TextField fx:id="txtBuscar" prefWidth="300.0" promptText="Buscar por empresa, encargado o CUIT..." styleClass="input-form" />
+                </children>
+                <VBox.margin>
+                    <Insets top="10.0" bottom="5.0" />
+                </VBox.margin>
+            </HBox>
+
             <!-- TABLA -->
             <TableView fx:id="tblClientes" styleClass="tabla-oscura" VBox.vgrow="ALWAYS">
                 <columnResizePolicy>

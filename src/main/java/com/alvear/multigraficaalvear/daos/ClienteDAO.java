@@ -18,24 +18,60 @@ public class ClienteDAO {
         this.connection = DatabaseConnection.getInstance().getConnection();
     }
 
-    public void insertar(Cliente cliente) {
+    public boolean insertar(Cliente cliente) {
         String sql = "INSERT INTO clientes (nombre_empresa, encargado, telefono, telefono_alternativo, cuit, correo) VALUES (?, ?, ?, ?, ?, ?)";
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setString(1, cliente.getNombreEmpresa());
             stmt.setString(2, cliente.getEncargado());
             stmt.setString(3, cliente.getTelefono());
             stmt.setString(4, cliente.getTelefonoAlternativo());
-            stmt.setString(5, cliente.getCuit());
+            
+            // LÓGICA NUEVA: Si el CUIT está vacío, enviamos un NULL a la base de datos
+            if (cliente.getCuit() == null || cliente.getCuit().isEmpty()) {
+                stmt.setNull(5, java.sql.Types.VARCHAR);
+            } else {
+                stmt.setString(5, cliente.getCuit());
+            }
+            
             stmt.setString(6, cliente.getCorreo());
-            stmt.executeUpdate();
+            
+            int filasAfectadas = stmt.executeUpdate();
+            return filasAfectadas > 0;
         } catch (SQLException e) {
-            e.printStackTrace();
+            System.err.println("ERROR SQL AL INSERTAR: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public boolean actualizar(Cliente cliente) {
+        String sql = "UPDATE clientes SET nombre_empresa = ?, encargado = ?, telefono = ?, telefono_alternativo = ?, cuit = ?, correo = ? WHERE id = ?";
+        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+            stmt.setString(1, cliente.getNombreEmpresa());
+            stmt.setString(2, cliente.getEncargado());
+            stmt.setString(3, cliente.getTelefono());
+            stmt.setString(4, cliente.getTelefonoAlternativo());
+            
+            // LÓGICA NUEVA: Lo mismo para cuando modificamos un cliente
+            if (cliente.getCuit() == null || cliente.getCuit().isEmpty()) {
+                stmt.setNull(5, java.sql.Types.VARCHAR);
+            } else {
+                stmt.setString(5, cliente.getCuit());
+            }
+            
+            stmt.setString(6, cliente.getCorreo());
+            stmt.setInt(7, cliente.getId());
+            
+            int filasAfectadas = stmt.executeUpdate();
+            return filasAfectadas > 0;
+        } catch (SQLException e) {
+            System.err.println("ERROR SQL AL ACTUALIZAR: " + e.getMessage());
+            return false;
         }
     }
 
     public List<Cliente> obtenerTodos() {
         List<Cliente> clientes = new ArrayList<>();
-        String sql = "SELECT * FROM clientes";
+        String sql = "SELECT * FROM clientes ORDER BY nombre_empresa ASC";
         try (PreparedStatement stmt = connection.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
             while (rs.next()) {
@@ -50,34 +86,22 @@ public class ClienteDAO {
                 clientes.add(cliente);
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            System.err.println("ERROR SQL AL LISTAR: " + e.getMessage());
         }
         return clientes;
     }
 
-    public void actualizar(Cliente cliente) {
-        String sql = "UPDATE clientes SET nombre_empresa = ?, encargado = ?, telefono = ?, telefono_alternativo = ?, cuit = ?, correo = ? WHERE id = ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setString(1, cliente.getNombreEmpresa());
-            stmt.setString(2, cliente.getEncargado());
-            stmt.setString(3, cliente.getTelefono());
-            stmt.setString(4, cliente.getTelefonoAlternativo());
-            stmt.setString(5, cliente.getCuit());
-            stmt.setString(6, cliente.getCorreo());
-            stmt.setInt(7, cliente.getId());
-            stmt.executeUpdate();
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-    }
-
-    public void eliminar(int id) {
+    // AHORA DEVUELVE BOOLEAN
+    public boolean eliminar(int id) {
         String sql = "DELETE FROM clientes WHERE id = ?";
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setInt(1, id);
-            stmt.executeUpdate();
+            
+            int filasAfectadas = stmt.executeUpdate();
+            return filasAfectadas > 0;
         } catch (SQLException e) {
-            e.printStackTrace();
+            System.err.println("ERROR SQL AL ELIMINAR: " + e.getMessage());
+            return false;
         }
     }
 }

@@ -42,6 +42,16 @@
                 </children>
             </HBox>
 
+            <HBox alignment="CENTER_LEFT" spacing="10.0">
+                <children>
+                    <Label styleClass="label-form" text="Buscar:" />
+                    <TextField fx:id="txtBuscar" prefWidth="300.0" promptText="Buscar por nombre o categoria..." styleClass="input-form" />
+                </children>
+                <VBox.margin>
+                    <Insets bottom="5.0" top="10.0" />
+                </VBox.margin>
+            </HBox>
+
             <TableView fx:id="tblServicios" styleClass="tabla-oscura" VBox.vgrow="ALWAYS">
                 <columnResizePolicy>
                     <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />

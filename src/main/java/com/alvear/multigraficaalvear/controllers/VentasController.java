@@ -2,6 +2,8 @@ package com.alvear.multigraficaalvear.controllers;
 
 import javafx.collections.ObservableList;
 import javafx.collections.FXCollections;
+import javafx.collections.transformation.FilteredList;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.*;
@@ -12,6 +14,7 @@ import java.time.LocalDate;
 import java.util.ResourceBundle;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.util.function.BiPredicate;
 
 import com.alvear.multigraficaalvear.utils.FormatoUtil;
 import com.alvear.multigraficaalvear.daos.*;
@@ -49,7 +52,7 @@ public class VentasController implements Initializable {
     @FXML private TableColumn<Venta, Double> colHistTotal;
     @FXML private TableColumn<Venta, String> colHistDetalle;
 
-    // --- ELEMENTOS DEL DETALLE DEL HISTORIAL (TABLA SECUNDARIA) ---
+    // --- ELEMENTOS DEL DETALLE DEL HISTORIAL ---
     @FXML private TableView<DetalleVenta> tblDetalleHistorial;
     @FXML private TableColumn<DetalleVenta, Integer> colDetHistCant;
     @FXML private TableColumn<DetalleVenta, String> colDetHistServicio;
@@ -78,26 +81,22 @@ public class VentasController implements Initializable {
         carrito = FXCollections.observableArrayList();
         tblCarrito.setItems(carrito);
 
-        // Columnas Carrito
         colServicio.setCellValueFactory(cell -> new javafx.beans.property.SimpleStringProperty(cell.getValue().getNombreServicio()));
         colCantidad.setCellValueFactory(cell -> new javafx.beans.property.SimpleObjectProperty<>(cell.getValue().getCantidad()));
         colPrecioUnitario.setCellValueFactory(cell -> new javafx.beans.property.SimpleObjectProperty<>(cell.getValue().getPrecioUnitario()));
         colSubtotal.setCellValueFactory(cell -> new javafx.beans.property.SimpleObjectProperty<>(cell.getValue().getSubtotal()));
 
-        // Columnas Historial (Maestro)
         colHistId.setCellValueFactory(cell -> new javafx.beans.property.SimpleObjectProperty<>(cell.getValue().getId()));
         colHistFecha.setCellValueFactory(cell -> new javafx.beans.property.SimpleStringProperty(cell.getValue().getFecha().toString()));
         colHistCliente.setCellValueFactory(cell -> new javafx.beans.property.SimpleStringProperty(cell.getValue().getNombreCliente()));
         colHistTotal.setCellValueFactory(cell -> new javafx.beans.property.SimpleObjectProperty<>(cell.getValue().getMontoTotal()));
         colHistDetalle.setCellValueFactory(cell -> new javafx.beans.property.SimpleStringProperty(cell.getValue().getDetalle()));
 
-        // Columnas Detalle del Historial (Esclavo)
         colDetHistCant.setCellValueFactory(cell -> new javafx.beans.property.SimpleObjectProperty<>(cell.getValue().getCantidad()));
         colDetHistServicio.setCellValueFactory(cell -> new javafx.beans.property.SimpleStringProperty(cell.getValue().getNombreServicio()));
         colDetHistPrecio.setCellValueFactory(cell -> new javafx.beans.property.SimpleObjectProperty<>(cell.getValue().getPrecioUnitario()));
         colDetHistSub.setCellValueFactory(cell -> new javafx.beans.property.SimpleObjectProperty<>(cell.getValue().getSubtotal()));
 
-        // --- APLICAMOS EL FORMATO DE DINERO A LAS COLUMNAS ---
         configurarColumnaDinero(colPrecioUnitario);
         configurarColumnaDinero(colSubtotal);
         configurarColumnaDinero(colHistTotal);
@@ -113,20 +112,16 @@ public class VentasController implements Initializable {
         FormatoUtil.aplicarFormatoNumerico(txtCantidad);
         FormatoUtil.aplicarFormatoNumerico(txtPrecio);
         FormatoUtil.aplicarFormatoNumerico(txtMontoRecibido);
-        
-        // Aplicamos la mayúscula inicial al campo de detalle de la venta
         FormatoUtil.aplicarFormatoMayusculas(txtDetalle);
 
-        // ACÁ ESCUCHAMOS LOS CLICS EN EL HISTORIAL PARA LLENAR LA TABLA SECUNDARIA
         tblHistorial.getSelectionModel().selectedItemProperty().addListener((obs, oldSel, newSel) -> {
             if (newSel != null) {
                 cargarDetallesDeVentaSeleccionada(newSel.getId());
             } else {
-                tblDetalleHistorial.getItems().clear(); // Si no hay nada seleccionado, limpiamos
+                tblDetalleHistorial.getItems().clear(); 
             }
         });
 
-        // Aseguramos que arranque mostrando la pantalla de Nueva Venta
         mostrarNuevaVenta();
     }
 
@@ -139,14 +134,10 @@ public class VentasController implements Initializable {
         panelHistorial.setManaged(false);
 
         btnNavNuevaVenta.getStyleClass().remove("btn-form-secundario");
-        if (!btnNavNuevaVenta.getStyleClass().contains("btn-form-primario")) {
-            btnNavNuevaVenta.getStyleClass().add("btn-form-primario");
-        }
+        if (!btnNavNuevaVenta.getStyleClass().contains("btn-form-primario")) btnNavNuevaVenta.getStyleClass().add("btn-form-primario");
 
         btnNavHistorial.getStyleClass().remove("btn-form-primario");
-        if (!btnNavHistorial.getStyleClass().contains("btn-form-secundario")) {
-            btnNavHistorial.getStyleClass().add("btn-form-secundario");
-        }
+        if (!btnNavHistorial.getStyleClass().contains("btn-form-secundario")) btnNavHistorial.getStyleClass().add("btn-form-secundario");
     }
 
     @FXML
@@ -155,28 +146,83 @@ public class VentasController implements Initializable {
         panelNuevaVenta.setManaged(false);
         panelHistorial.setVisible(true);
         panelHistorial.setManaged(true);
-        cargarHistorial(); // Refrescamos por si hubo ventas nuevas
+        cargarHistorial(); 
 
         btnNavHistorial.getStyleClass().remove("btn-form-secundario");
-        if (!btnNavHistorial.getStyleClass().contains("btn-form-primario")) {
-            btnNavHistorial.getStyleClass().add("btn-form-primario");
-        }
+        if (!btnNavHistorial.getStyleClass().contains("btn-form-primario")) btnNavHistorial.getStyleClass().add("btn-form-primario");
 
         btnNavNuevaVenta.getStyleClass().remove("btn-form-primario");
-        if (!btnNavNuevaVenta.getStyleClass().contains("btn-form-secundario")) {
-            btnNavNuevaVenta.getStyleClass().add("btn-form-secundario");
-        }
+        if (!btnNavNuevaVenta.getStyleClass().contains("btn-form-secundario")) btnNavNuevaVenta.getStyleClass().add("btn-form-secundario");
+    }
+
+    // --- LÓGICA DEL BUSCADOR PREDICTIVO ---
+    
+    // Método genérico para convertir cualquier ComboBox en un buscador inteligente
+    private <T> void configurarBuscadorComboBox(ComboBox<T> comboBox, ObservableList<T> datosOriginales, BiPredicate<T, String> filtro) {
+        FilteredList<T> datosFiltrados = new FilteredList<>(datosOriginales, p -> true);
+        comboBox.setItems(datosFiltrados);
+        
+        // 1. Hacemos que se pueda escribir adentro
+        comboBox.setEditable(true);
+
+        // 2. Escuchamos cada tecla presionada
+        comboBox.getEditor().textProperty().addListener((observable, oldValue, newValue) -> {
+            // Evitamos buscar si el texto coincide exactamente con un elemento seleccionado (evita bucles)
+            T seleccionado = comboBox.getSelectionModel().getSelectedItem();
+            if (seleccionado != null) {
+                String textoSeleccionado = comboBox.getConverter().toString(seleccionado);
+                if (textoSeleccionado != null && textoSeleccionado.equals(newValue)) {
+                    return;
+                }
+            }
+
+            // Aplicamos el "colador"
+            datosFiltrados.setPredicate(item -> {
+                if (newValue == null || newValue.trim().isEmpty()) return true;
+                return filtro.test(item, newValue.toLowerCase());
+            });
+
+            // Mostramos u ocultamos la lista dinámicamente
+            Platform.runLater(() -> {
+                if (newValue != null && !newValue.isEmpty() && !datosFiltrados.isEmpty()) {
+                    comboBox.show();
+                } else {
+                    comboBox.hide();
+                }
+                // Mantenemos el cursor al final de la palabra para que no salte incómodamente
+                comboBox.getEditor().positionCaret(comboBox.getEditor().getText().length());
+            });
+        });
     }
 
     // --- MÉTODOS DE DATOS ---
     private void cargarClientes() {
-        cmbCliente.setItems(FXCollections.observableArrayList(clienteDAO.obtenerTodos()));
+        ObservableList<Cliente> listaOriginal = FXCollections.observableArrayList(clienteDAO.obtenerTodos());
+
+        // El Converter traduce el objeto Cliente a Texto para mostrarlo, y de Texto a Cliente al seleccionarlo
+        cmbCliente.setConverter(new javafx.util.StringConverter<Cliente>() {
+            @Override
+            public String toString(Cliente c) {
+                return c == null ? "" : c.getNombreEmpresa();
+            }
+            @Override
+            public Cliente fromString(String string) {
+                return listaOriginal.stream()
+                        .filter(c -> c.getNombreEmpresa().equals(string))
+                        .findFirst().orElse(null);
+            }
+        });
+
+        // Aplicamos el buscador filtrando solo por nombre de empresa
+        configurarBuscadorComboBox(cmbCliente, listaOriginal, (cliente, texto) -> 
+            cliente.getNombreEmpresa() != null && cliente.getNombreEmpresa().toLowerCase().contains(texto)
+        );
     }
 
     private void cargarServicios() {
-        cmbServicios.setItems(FXCollections.observableArrayList(servicioDAO.listarTodos()));
-        
-        // Cambiamos cómo se ve cada elemento desplegado en la lista
+        ObservableList<Servicio> listaOriginal = FXCollections.observableArrayList(servicioDAO.listarTodos());
+
+        // Cómo se ven los items dentro de la lista
         cmbServicios.setCellFactory(param -> new ListCell<Servicio>() {
             @Override
             protected void updateItem(Servicio servicio, boolean empty) {
@@ -189,7 +235,7 @@ public class VentasController implements Initializable {
             }
         });
 
-        // Cambiamos cómo se ve el elemento seleccionado una vez elegido
+        // Converter
         cmbServicios.setConverter(new javafx.util.StringConverter<Servicio>() {
             @Override
             public String toString(Servicio servicio) {
@@ -197,13 +243,27 @@ public class VentasController implements Initializable {
             }
             @Override
             public Servicio fromString(String string) {
-                return null;
+                return listaOriginal.stream()
+                        .filter(s -> (s.getNombre() + " (" + s.getCategoria() + ")").equals(string))
+                        .findFirst().orElse(null);
             }
         });
 
+        // Aplicamos el buscador filtrando por NOMBRE o CATEGORÍA
+        configurarBuscadorComboBox(cmbServicios, listaOriginal, (servicio, texto) -> {
+            boolean coincideNombre = servicio.getNombre() != null && servicio.getNombre().toLowerCase().contains(texto);
+            boolean coincideCategoria = servicio.getCategoria() != null && servicio.getCategoria().toLowerCase().contains(texto);
+            return coincideNombre || coincideCategoria;
+        });
+
+        // Acción al seleccionar: si encuentran un servicio real, autocompletan el precio
         cmbServicios.setOnAction(e -> {
             Servicio s = cmbServicios.getValue();
-            if (s != null) txtPrecio.setText(String.valueOf((long) s.getPrecioSugerido()));
+            if (s != null) {
+                txtPrecio.setText(String.valueOf((long) s.getPrecioSugerido()));
+            } else {
+                txtPrecio.clear(); // Si escriben algo que no existe, se borra el precio
+            }
         });
     }
 
@@ -225,7 +285,10 @@ public class VentasController implements Initializable {
         }
 
         Servicio s = cmbServicios.getValue();
-        if (s == null) { mostrarAlerta("Seleccione un servicio.", Alert.AlertType.WARNING); return; }
+        if (s == null) { 
+            mostrarAlerta("Seleccione un servicio válido de la lista.", Alert.AlertType.WARNING); 
+            return; 
+        }
 
         try {
             int cantidad = (int) FormatoUtil.obtenerValor(txtCantidad);
@@ -241,7 +304,10 @@ public class VentasController implements Initializable {
             actualizarTotal();
             txtCantidad.clear();
             txtPrecio.clear();
+            
+            // Importante al usar ComboBox Editable: Limpiar también el editor de texto
             cmbServicios.getSelectionModel().clearSelection();
+            cmbServicios.getEditor().clear(); 
 
         } catch (NumberFormatException e) {
             mostrarAlerta("Formato de número incorrecto en cantidad o precio.", Alert.AlertType.WARNING);
@@ -251,7 +317,6 @@ public class VentasController implements Initializable {
     private void actualizarTotal() {
         double total = carrito.stream().mapToDouble(d -> d.getCantidad() * d.getPrecioUnitario()).sum();
         
-        // Formateamos también el texto del Total con puntos
         DecimalFormatSymbols simbolos = new DecimalFormatSymbols();
         simbolos.setGroupingSeparator('.');
         DecimalFormat formato = new DecimalFormat("#,###", simbolos);
@@ -264,8 +329,13 @@ public class VentasController implements Initializable {
         txtPrecio.clear();
         txtMontoRecibido.clear();
         txtDetalle.clear();
+        
         cmbCliente.getSelectionModel().clearSelection();
+        cmbCliente.getEditor().clear(); // Limpia la caja de texto predictiva
+        
         cmbServicios.getSelectionModel().clearSelection();
+        cmbServicios.getEditor().clear(); // Limpia la caja de texto predictiva
+        
         carrito.clear();
         lblTotal.setText("Total: $0");
     }
@@ -273,7 +343,7 @@ public class VentasController implements Initializable {
     @FXML
     private void finalizarVenta() {
         if (cmbCliente.getValue() == null) {
-            mostrarAlerta("Seleccione un cliente.", Alert.AlertType.WARNING);
+            mostrarAlerta("Seleccione un cliente válido.", Alert.AlertType.WARNING);
             return;
         }
         if (carrito.isEmpty()) {
@@ -331,7 +401,6 @@ public class VentasController implements Initializable {
         alert.showAndWait();
     }
 
-    // --- MÉTODOS DE AYUDA (Fábrica de celdas visuales) ---
     private <T> void configurarColumnaDinero(TableColumn<T, Double> columna) {
         columna.setCellFactory(col -> new TableCell<T, Double>() {
             @Override
