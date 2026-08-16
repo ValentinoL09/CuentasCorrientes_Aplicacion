@@ -5,6 +5,7 @@ com\alvear\multigraficaalvear\controllers\ServiciosController$2.class
 com\alvear\multigraficaalvear\models\Pago.class
 com\alvear\multigraficaalvear\controllers\VentasController$5.class
 com\alvear\multigraficaalvear\config\DatabaseConnection.class
+com\alvear\multigraficaalvear\controllers\ClientesController$2.class
 com\alvear\multigraficaalvear\controllers\VentasController$4.class
 com\alvear\multigraficaalvear\models\TipoVenta.class
 com\alvear\multigraficaalvear\controllers\CajaDiariaController$1.class

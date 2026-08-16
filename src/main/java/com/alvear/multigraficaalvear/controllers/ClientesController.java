@@ -25,12 +25,12 @@ public class ClientesController implements Initializable {
     @FXML private TextField txtCuit;
     @FXML private TextField txtCorreo;
     @FXML private TextField txtBuscar; 
-    @FXML private ComboBox<AccionHistorial> cmbHistorial; // Nuevo
+    @FXML private ComboBox<AccionHistorial> cmbHistorial;
 
     @FXML private Button btnGuardar;
     @FXML private Button btnModificar;
     @FXML private Button btnEliminar;
-    @FXML private Button btnDeshacer; // Nuevo
+    @FXML private Button btnDeshacer;
 
     // --- TABLA Y COLUMNAS ---
     @FXML private TableView<Cliente> tblClientes;
@@ -65,18 +65,28 @@ public class ClientesController implements Initializable {
         cargarTabla();
         cmbHistorial.setItems(listaHistorialAcciones);
 
+        // CONFIGURACIÓN DE LA CAJA HISTORIAL (COLOR NEGRO)
         cmbHistorial.setButtonCell(new ListCell<AccionHistorial>() {
             @Override
             protected void updateItem(AccionHistorial item, boolean empty) {
                 super.updateItem(item, empty);
-                
                 setStyle("-fx-text-fill: black; -fx-font-weight: bold;"); 
-                
                 if (empty || item == null) {
                     setText(cmbHistorial.getPromptText());
                 } else {
                     setText(item.descripcion);
                 }
+            }
+        });
+        
+        cmbHistorial.setConverter(new javafx.util.StringConverter<AccionHistorial>() {
+            @Override
+            public String toString(AccionHistorial accion) {
+                return accion == null ? "" : accion.descripcion;
+            }
+            @Override
+            public AccionHistorial fromString(String string) {
+                return null;
             }
         });
 
@@ -125,7 +135,7 @@ public class ClientesController implements Initializable {
         String nombreEmpresa = txtNombreEmpresa.getText().trim();
         if (nombreEmpresa.isEmpty()) { mostrarAlerta("El Nombre de la Empresa es obligatorio."); return; }
 
-        if (listaClientes.stream().anyMatch(c -> c.getNombreEmpresa().equalsIgnoreCase(nombreEmpresa))) {
+        if (listaClientes.stream().anyMatch(c -> c.getNombreEmpresa() != null && c.getNombreEmpresa().equalsIgnoreCase(nombreEmpresa))) {
             Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
             alert.setTitle("Cliente duplicado");
             alert.setHeaderText(null);
@@ -136,23 +146,37 @@ public class ClientesController implements Initializable {
             if (alert.showAndWait().orElse(btnNo) == btnNo) return; 
         }
 
+        // NUEVA ALERTA INTELIGENTE DE CUIT
+        String cuitIngresado = txtCuit.getText().trim();
+        if (!cuitIngresado.isEmpty()) {
+            // Buscamos exactamente QUÍEN tiene ese CUIT
+            java.util.Optional<Cliente> clienteExistente = listaClientes.stream()
+                .filter(c -> c.getCuit() != null && c.getCuit().equalsIgnoreCase(cuitIngresado))
+                .findFirst();
+                
+            if (clienteExistente.isPresent()) {
+                mostrarAlerta("Atención: El CUIT '" + cuitIngresado + "' ya está registrado a nombre de \"" + clienteExistente.get().getNombreEmpresa() + "\".\n\nParece que estás intentando inscribir a la misma persona o empresa dos veces.");
+                return;
+            }
+        }
+
         Cliente cliente = new Cliente();
         cliente.setNombreEmpresa(nombreEmpresa);
         cliente.setEncargado(txtEncargado.getText().trim());
         cliente.setTelefono(txtTelefono.getText().trim());
         cliente.setTelefonoAlternativo(txtTelefonoAlternativo.getText().trim());
-        cliente.setCuit(txtCuit.getText().trim());
+        cliente.setCuit(cuitIngresado);
         cliente.setCorreo(txtCorreo.getText().trim());
 
-        boolean exito = clienteDAO.insertar(cliente); // Esto ahora le setea el ID al objeto cliente
+        boolean exito = clienteDAO.insertar(cliente); 
         
         if (exito) {
-            // REGISTRAMOS LA ACCIÓN PARA DESHACER
             registrarAccion(TipoAccion.AGREGAR, null, clonarCliente(cliente), "Agregado: " + cliente.getNombreEmpresa());
-            
             limpiarCampos();
             cargarTabla();
             mostrarAlerta("Cliente guardado correctamente.");
+        } else {
+            mostrarAlerta("No se pudo guardar el cliente. Verifique la base de datos.");
         }
     }
 
@@ -163,7 +187,7 @@ public class ClientesController implements Initializable {
             String nombreEmpresa = txtNombreEmpresa.getText().trim();
             if (nombreEmpresa.isEmpty()) { mostrarAlerta("El Nombre de la Empresa no puede estar vacío."); return; }
 
-            if (listaClientes.stream().anyMatch(c -> c.getNombreEmpresa().equalsIgnoreCase(nombreEmpresa) && c.getId() != clienteSeleccionado.getId())) {
+            if (listaClientes.stream().anyMatch(c -> c.getNombreEmpresa() != null && c.getNombreEmpresa().equalsIgnoreCase(nombreEmpresa) && c.getId() != clienteSeleccionado.getId())) {
                 Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
                 alert.setTitle("Cliente duplicado");
                 alert.setHeaderText(null);
@@ -174,24 +198,36 @@ public class ClientesController implements Initializable {
                 if (alert.showAndWait().orElse(btnNo) == btnNo) return; 
             }
 
-            // SACAMOS FOTO AL ESTADO ANTERIOR
+            // NUEVA ALERTA INTELIGENTE DE CUIT (Omitiendo al cliente actual)
+            String cuitIngresado = txtCuit.getText().trim();
+            if (!cuitIngresado.isEmpty()) {
+                java.util.Optional<Cliente> clienteExistente = listaClientes.stream()
+                    .filter(c -> c.getCuit() != null && c.getCuit().equalsIgnoreCase(cuitIngresado) && c.getId() != clienteSeleccionado.getId())
+                    .findFirst();
+                    
+                if (clienteExistente.isPresent()) {
+                    mostrarAlerta("Atención: El CUIT '" + cuitIngresado + "' ya está registrado a nombre de \"" + clienteExistente.get().getNombreEmpresa() + "\".\n\nNo puedes usar el mismo CUIT para dos clientes distintos.");
+                    return;
+                }
+            }
+
             Cliente estadoAnterior = clonarCliente(clienteSeleccionado);
 
             clienteSeleccionado.setNombreEmpresa(nombreEmpresa);
             clienteSeleccionado.setEncargado(txtEncargado.getText().trim());
             clienteSeleccionado.setTelefono(txtTelefono.getText().trim());
             clienteSeleccionado.setTelefonoAlternativo(txtTelefonoAlternativo.getText().trim());
-            clienteSeleccionado.setCuit(txtCuit.getText().trim());
+            clienteSeleccionado.setCuit(cuitIngresado);
             clienteSeleccionado.setCorreo(txtCorreo.getText().trim());
 
             boolean exito = clienteDAO.actualizar(clienteSeleccionado);
             if (exito) {
-                // REGISTRAMOS LA ACCIÓN
                 registrarAccion(TipoAccion.MODIFICAR, estadoAnterior, clonarCliente(clienteSeleccionado), "Actualizado: " + estadoAnterior.getNombreEmpresa());
-                
                 limpiarCampos();
                 cargarTabla();
                 mostrarAlerta("Cliente modificado correctamente.");
+            } else {
+                mostrarAlerta("No se pudo actualizar el cliente.");
             }
         } else {
             mostrarAlerta("Por favor, seleccione un cliente de la tabla.");
@@ -203,14 +239,11 @@ public class ClientesController implements Initializable {
         Cliente clienteSeleccionado = tblClientes.getSelectionModel().getSelectedItem();
         if (clienteSeleccionado != null) {
             
-            // SACAMOS FOTO AL CLIENTE ANTES DE QUE MUERA
             Cliente estadoAnterior = clonarCliente(clienteSeleccionado);
-            
             boolean exito = clienteDAO.eliminar(clienteSeleccionado.getId());
+            
             if (exito) {
-                // REGISTRAMOS LA ACCIÓN
                 registrarAccion(TipoAccion.ELIMINAR, estadoAnterior, null, "Borrado: " + estadoAnterior.getNombreEmpresa());
-                
                 limpiarCampos();
                 cargarTabla();
                 mostrarAlerta("Cliente eliminado correctamente.");
@@ -222,7 +255,6 @@ public class ClientesController implements Initializable {
         }
     }
 
-    // --- LÓGICA DE LA MÁQUINA DEL TIEMPO (DESHACER) ---
     @FXML
     private void deshacerCambio() {
         AccionHistorial accion = cmbHistorial.getValue();
@@ -233,15 +265,11 @@ public class ClientesController implements Initializable {
 
         boolean exito = false;
         
-        // Invertimos la acción
         if (accion.tipo == TipoAccion.AGREGAR) {
-            // Si agregó, deshacer es Eliminar
             exito = clienteDAO.eliminar(accion.clienteNuevo.getId());
         } else if (accion.tipo == TipoAccion.MODIFICAR) {
-            // Si modificó, deshacer es Actualizar restaurando la "foto" vieja
             exito = clienteDAO.actualizar(accion.clienteAnterior);
         } else if (accion.tipo == TipoAccion.ELIMINAR) {
-            // Si eliminó, deshacer es Insertar forzando el ID viejo
             exito = clienteDAO.insertarConId(accion.clienteAnterior);
         }
 
@@ -258,16 +286,14 @@ public class ClientesController implements Initializable {
 
     private void registrarAccion(TipoAccion tipo, Cliente anterior, Cliente nuevo, String descripcion) {
         AccionHistorial nuevaAccion = new AccionHistorial(tipo, anterior, nuevo, descripcion);
-        listaHistorialAcciones.add(0, nuevaAccion); // Se agrega arriba de todo
+        listaHistorialAcciones.add(0, nuevaAccion); 
         
-        // Mantenemos solo los últimos 5 cambios para no sobrecargar memoria
         if (listaHistorialAcciones.size() > 5) {
             listaHistorialAcciones.remove(5);
         }
         cmbHistorial.getSelectionModel().selectFirst();
     }
 
-    // Función vital para sacar "Fotos" independientes y que la memoria no se pise sola
     private Cliente clonarCliente(Cliente c) {
         Cliente copia = new Cliente();
         copia.setId(c.getId());
@@ -296,11 +322,19 @@ public class ClientesController implements Initializable {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.setTitle("Informacion");
         alert.setHeaderText(null);
-        alert.setContentText(mensaje);
+        
+        // Creamos una etiqueta personalizada para el mensaje
+        Label label = new Label(mensaje);
+        label.setWrapText(true); // Obliga a que el texto baje de renglón si no entra
+        label.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE); // Que crezca hacia abajo todo lo que necesite
+        
+        // En lugar de usar setContentText, metemos nuestra etiqueta
+        alert.getDialogPane().setContent(label);
+        alert.getDialogPane().setMinWidth(400); 
+
         alert.showAndWait();
     }
 
-    // --- CLASES AUXILIARES ---
     private enum TipoAccion { AGREGAR, MODIFICAR, ELIMINAR }
 
     private class AccionHistorial {
