@@ -1,6 +1,7 @@
 com\alvear\multigraficaalvear\controllers\CuentasCorrientesController$1.class
 com\alvear\multigraficaalvear\controllers\VentasController$1.class
 com\alvear\multigraficaalvear\daos\ClienteDAO.class
+com\alvear\multigraficaalvear\controllers\ServiciosController$2.class
 com\alvear\multigraficaalvear\models\Pago.class
 com\alvear\multigraficaalvear\controllers\VentasController$5.class
 com\alvear\multigraficaalvear\config\DatabaseConnection.class
@@ -18,6 +19,7 @@ com\alvear\multigraficaalvear\controllers\ClientesController.class
 com\alvear\multigraficaalvear\controllers\VentasController$3.class
 com\alvear\multigraficaalvear\controllers\CajaDiariaController$2.class
 com\alvear\multigraficaalvear\controllers\CajaDiariaController.class
+com\alvear\multigraficaalvear\controllers\ClientesController$TipoAccion.class
 com\alvear\multigraficaalvear\controllers\LoginController.class
 com\alvear\multigraficaalvear\controllers\ServiciosController.class
 com\alvear\multigraficaalvear\MainApp.class
@@ -28,9 +30,14 @@ com\alvear\multigraficaalvear\models\Cliente.class
 com\alvear\multigraficaalvear\models\DetalleVenta.class
 com\alvear\multigraficaalvear\controllers\VentasController$2.class
 com\alvear\multigraficaalvear\daos\CajaDAO.class
+com\alvear\multigraficaalvear\controllers\ServiciosController$AccionHistorial.class
+com\alvear\multigraficaalvear\controllers\ServiciosController$TipoAccion.class
+com\alvear\multigraficaalvear\controllers\ClientesController$AccionHistorial.class
 com\alvear\multigraficaalvear\daos\PagoDAO.class
 com\alvear\multigraficaalvear\controllers\TiposVentaController.class
 com\alvear\multigraficaalvear\models\Venta.class
 com\alvear\multigraficaalvear\Launcher.class
+com\alvear\multigraficaalvear\controllers\ServiciosController$3.class
+com\alvear\multigraficaalvear\controllers\ClientesController$1.class
 com\alvear\multigraficaalvear\daos\DetalleVentaDAO.class
 com\alvear\multigraficaalvear\daos\TipoVentaDAO.class
