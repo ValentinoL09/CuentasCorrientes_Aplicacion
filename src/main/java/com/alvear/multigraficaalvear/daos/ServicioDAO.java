@@ -18,38 +18,70 @@ public class ServicioDAO {
         this.connection = DatabaseConnection.getInstance().getConnection();
     }
 
-    public void insertar(Servicio servicio) {
-        String sql = "INSERT INTO servicios (nombre, categoria, precio_sugerido, detalle) VALUES (?, ?, ?, ?)";
+    public boolean insertar(Servicio servicio) {
+        // Se limpió el campo "detalle" que generaba error de parámetros
+        String sql = "INSERT INTO servicios (nombre, categoria, precio_sugerido) VALUES (?, ?, ?)";
+        try (PreparedStatement stmt = connection.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS)) {
+            stmt.setString(1, servicio.getNombre());
+            stmt.setString(2, servicio.getCategoria());
+            stmt.setDouble(3, servicio.getPrecioSugerido());
+            
+            int filasAfectadas = stmt.executeUpdate();
+            if (filasAfectadas > 0) {
+                // Atrapamos el ID generado
+                try (ResultSet rs = stmt.getGeneratedKeys()) {
+                    if (rs.next()) {
+                        servicio.setId(rs.getInt(1));
+                    }
+                }
+                return true;
+            }
+            return false;
+        } catch (SQLException e) {
+            System.err.println("ERROR SQL AL INSERTAR SERVICIO: " + e.getMessage());
+            return false;
+        }
+    }
+
+    // MÉTODO NUEVO: Para restaurar un servicio borrado conservando su ID
+    public boolean insertarConId(Servicio servicio) {
+        String sql = "INSERT INTO servicios (id, nombre, categoria, precio_sugerido) VALUES (?, ?, ?, ?)";
+        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+            stmt.setInt(1, servicio.getId());
+            stmt.setString(2, servicio.getNombre());
+            stmt.setString(3, servicio.getCategoria());
+            stmt.setDouble(4, servicio.getPrecioSugerido());
+            
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            System.err.println("ERROR SQL AL RESTAURAR SERVICIO: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public boolean actualizar(Servicio servicio) {
+        String sql = "UPDATE servicios SET nombre = ?, categoria = ?, precio_sugerido = ? WHERE id = ?";
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setString(1, servicio.getNombre());
             stmt.setString(2, servicio.getCategoria());
             stmt.setDouble(3, servicio.getPrecioSugerido());
-            stmt.executeUpdate();
+            stmt.setInt(4, servicio.getId());
+            
+            return stmt.executeUpdate() > 0;
         } catch (SQLException e) {
-            e.printStackTrace();
+            System.err.println("ERROR SQL AL ACTUALIZAR SERVICIO: " + e.getMessage());
+            return false;
         }
     }
 
-    public void actualizar(Servicio servicio) {
-        String sql = "UPDATE servicios SET nombre = ?, categoria = ?, precio_sugerido = ?, detalle = ? WHERE id = ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setString(1, servicio.getNombre());
-            stmt.setString(2, servicio.getCategoria());
-            stmt.setDouble(3, servicio.getPrecioSugerido());
-            stmt.setInt(5, servicio.getId());
-            stmt.executeUpdate();
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-    }
-
-    public void eliminar(int id) {
+    public boolean eliminar(int id) {
         String sql = "DELETE FROM servicios WHERE id = ?";
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setInt(1, id);
-            stmt.executeUpdate();
+            return stmt.executeUpdate() > 0;
         } catch (SQLException e) {
-            e.printStackTrace();
+            System.err.println("ERROR SQL AL ELIMINAR SERVICIO: " + e.getMessage());
+            return false;
         }
     }
 
@@ -67,7 +99,7 @@ public class ServicioDAO {
                 servicios.add(servicio);
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            System.err.println("ERROR SQL AL LISTAR SERVICIOS: " + e.getMessage());
         }
         return servicios;
     }

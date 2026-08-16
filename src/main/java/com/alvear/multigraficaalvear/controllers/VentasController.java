@@ -177,6 +177,9 @@ public class VentasController implements Initializable {
         // 1. Hacemos que se pueda escribir adentro
         comboBox.setEditable(true);
 
+        // NUEVO: Le cambiamos el color al campo de texto interno (Prompt Text y Texto escrito)
+        comboBox.getEditor().setStyle("-fx-prompt-text-fill: black; -fx-text-fill: black; -fx-font-weight: bold;");
+
         // 2. Escuchamos cada tecla presionada
         comboBox.getEditor().textProperty().addListener((observable, oldValue, newValue) -> {
             // Evitamos buscar si el texto coincide exactamente con un elemento seleccionado (evita bucles)

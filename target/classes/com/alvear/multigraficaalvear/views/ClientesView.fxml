@@ -5,8 +5,10 @@
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.Region?>
 
 <VBox styleClass="fondo-pestana" stylesheets="@../css/styles.css" xmlns="http://javafx.com/javafx/19" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.alvear.multigraficaalvear.controllers.ClientesController">
     <VBox spacing="20.0" styleClass="panel-formulario" VBox.vgrow="ALWAYS">
@@ -54,12 +56,18 @@
                 </children>
             </HBox>
 
-            <!-- BOTONES -->
-            <HBox spacing="15.0">
+            <!-- BOTONES Y DESHACER -->
+            <HBox alignment="CENTER_LEFT" spacing="15.0">
                 <children>
-                    <Button fx:id="btnGuardar" onAction="#guardarCliente" styleClass="btn-form-primario" text="Guardar" prefWidth="100.0" />
-                    <Button fx:id="btnModificar" onAction="#modificarCliente" styleClass="btn-form-secundario" text="Modificar" prefWidth="100.0" />
-                    <Button fx:id="btnEliminar" onAction="#eliminarCliente" styleClass="btn-form-peligro" text="Eliminar" prefWidth="100.0" />
+                    <Button fx:id="btnGuardar" onAction="#guardarCliente" prefWidth="100.0" styleClass="btn-form-primario" text="Guardar" />
+                    <Button fx:id="btnModificar" onAction="#modificarCliente" prefWidth="100.0" styleClass="btn-form-secundario" text="Modificar" />
+                    <Button fx:id="btnEliminar" onAction="#eliminarCliente" prefWidth="100.0" styleClass="btn-form-peligro" text="Eliminar" />
+                    
+                    <Region HBox.hgrow="ALWAYS" />
+                    
+                    <Label styleClass="label-form" text="Historial:" />
+                    <ComboBox fx:id="cmbHistorial" prefWidth="300.0" prefHeight="35.0" promptText="Ultimos 5 cambios..." />
+                    <Button fx:id="btnDeshacer" onAction="#deshacerCambio" styleClass="btn-form-secundario" text="Deshacer Cambio" style="-fx-background-color: #6c757d; -fx-text-fill: white;" />
                 </children>
             </HBox>
 

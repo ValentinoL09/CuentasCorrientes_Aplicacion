@@ -23,14 +23,14 @@ public class ServiciosController implements Initializable {
     @FXML private TextField txtNombre;
     @FXML private TextField txtCategoria;
     @FXML private TextField txtPrecioSugerido;
-    
-    // Nuestro nuevo buscador
     @FXML private TextField txtBuscar; 
-    
+    @FXML private ComboBox<AccionHistorial> cmbHistorial; // Nuevo
+
     @FXML private Button btnAgregar;
     @FXML private Button btnActualizar;
     @FXML private Button btnEliminar;
     @FXML private Button btnLimpiar;
+    @FXML private Button btnDeshacer; // Nuevo
     
     @FXML private TableView<Servicio> tblServicios;
     @FXML private TableColumn<Servicio, Integer> colId;
@@ -40,6 +40,9 @@ public class ServiciosController implements Initializable {
 
     private final ServicioDAO servicioDAO;
     private ObservableList<Servicio> listaServicios;
+    
+    // Lista para guardar el historial
+    private ObservableList<AccionHistorial> listaHistorialAcciones = FXCollections.observableArrayList();
 
     public ServiciosController() {
         this.servicioDAO = new ServicioDAO();
@@ -57,7 +60,7 @@ public class ServiciosController implements Initializable {
         tblServicios.getSelectionModel().selectedItemProperty().addListener((obs, oldSelection, newSelection) -> {
             if (newSelection != null) {
                 txtNombre.setText(newSelection.getNombre());
-                txtCategoria.setText(newSelection.getCategoria());
+                txtCategoria.setText(newSelection.getCategoria() != null ? newSelection.getCategoria() : "");
                 txtPrecioSugerido.setText(String.valueOf((long) newSelection.getPrecioSugerido()));
             }
         });
@@ -66,18 +69,42 @@ public class ServiciosController implements Initializable {
         FormatoUtil.aplicarFormatoMayusculas(txtNombre);
         FormatoUtil.aplicarFormatoMayusculas(txtCategoria);
 
-        // ESCUCHADOR DEL BUSCADOR
-        txtBuscar.textProperty().addListener((observable, valorViejo, valorNuevo) -> {
-            filtrarTabla(valorNuevo);
-        });
+        txtBuscar.textProperty().addListener((observable, valorViejo, valorNuevo) -> filtrarTabla(valorNuevo));
 
         cargarTabla();
+        
+        // --- CONFIGURACIÓN DEL COMBOBOX DEL HISTORIAL ---
+        cmbHistorial.setItems(listaHistorialAcciones);
+        
+        cmbHistorial.setButtonCell(new ListCell<AccionHistorial>() {
+            @Override
+            protected void updateItem(AccionHistorial item, boolean empty) {
+                super.updateItem(item, empty);
+                
+                setStyle("-fx-text-fill: black; -fx-font-weight: bold;"); 
+                
+                if (empty || item == null) {
+                    setText(cmbHistorial.getPromptText());
+                } else {
+                    setText(item.descripcion);
+                }
+            }
+        });
+        
+        cmbHistorial.setConverter(new javafx.util.StringConverter<AccionHistorial>() {
+            @Override
+            public String toString(AccionHistorial accion) {
+                return accion == null ? "" : accion.descripcion;
+            }
+            @Override
+            public AccionHistorial fromString(String string) {
+                return null;
+            }
+        });
     }
 
     private void cargarTabla() {
-        // Traemos datos frescos de la BD
         listaServicios = FXCollections.observableArrayList(servicioDAO.listarTodos());
-        // Aplicamos el filtro que esté escrito en el buscador
         filtrarTabla(txtBuscar.getText());
     }
 
@@ -91,14 +118,12 @@ public class ServiciosController implements Initializable {
             datosFiltrados.setPredicate(servicio -> {
                 boolean coincideNombre = servicio.getNombre() != null && servicio.getNombre().toLowerCase().contains(busqueda);
                 boolean coincideCategoria = servicio.getCategoria() != null && servicio.getCategoria().toLowerCase().contains(busqueda);
-                
                 return coincideNombre || coincideCategoria;
             });
         }
 
         SortedList<Servicio> datosOrdenados = new SortedList<>(datosFiltrados);
         datosOrdenados.comparatorProperty().bind(tblServicios.comparatorProperty());
-        
         tblServicios.setItems(datosOrdenados);
         tblServicios.refresh();
     }
@@ -112,24 +137,15 @@ public class ServiciosController implements Initializable {
                 return;
             }
 
-            // Validamos si ya existe un servicio con el mismo nombre
-            boolean yaExiste = listaServicios.stream()
-                    .anyMatch(s -> s.getNombre().equalsIgnoreCase(nombreIngresado));
-
-            if (yaExiste) {
+            if (listaServicios.stream().anyMatch(s -> s.getNombre().equalsIgnoreCase(nombreIngresado))) {
                 Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
                 alert.setTitle("Servicio duplicado");
                 alert.setHeaderText(null);
                 alert.setContentText("Ya existe un servicio registrado con el nombre \"" + nombreIngresado + "\". ¿Desea continuar de todas formas?");
-                
                 ButtonType btnSi = new ButtonType("Sí, continuar", ButtonType.OK.getButtonData());
                 ButtonType btnNo = new ButtonType("No, cancelar", ButtonType.CANCEL.getButtonData());
                 alert.getButtonTypes().setAll(btnSi, btnNo);
-
-                java.util.Optional<ButtonType> resultado = alert.showAndWait();
-                if (resultado.isPresent() && resultado.get() == btnNo) {
-                    return; // El usuario decidió cancelar
-                }
+                if (alert.showAndWait().orElse(btnNo) == btnNo) return; 
             }
 
             double precio = FormatoUtil.obtenerValor(txtPrecioSugerido);
@@ -139,10 +155,14 @@ public class ServiciosController implements Initializable {
             servicio.setCategoria(txtCategoria.getText().trim());
             servicio.setPrecioSugerido(precio);
 
-            servicioDAO.insertar(servicio);
-            limpiarCampos();
-            cargarTabla();
-            mostrarAlerta("Servicio agregado correctamente.");
+            boolean exito = servicioDAO.insertar(servicio);
+            
+            if(exito) {
+                registrarAccion(TipoAccion.AGREGAR, null, clonarServicio(servicio), "Agregado: " + servicio.getNombre());
+                limpiarCampos();
+                cargarTabla();
+                mostrarAlerta("Servicio agregado correctamente.");
+            }
         } catch (NumberFormatException e) {
             mostrarAlerta("El precio sugerido debe ser un número válido.");
         }
@@ -159,25 +179,19 @@ public class ServiciosController implements Initializable {
                     return;
                 }
 
-                // Validamos si ya existe OTRO servicio con el mismo nombre (excluyendo el que estamos editando)
-                boolean yaExiste = listaServicios.stream()
-                        .anyMatch(s -> s.getNombre().equalsIgnoreCase(nombreIngresado) && s.getId() != servicioSeleccionado.getId());
-
-                if (yaExiste) {
+                if (listaServicios.stream().anyMatch(s -> s.getNombre().equalsIgnoreCase(nombreIngresado) && s.getId() != servicioSeleccionado.getId())) {
                     Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
                     alert.setTitle("Servicio duplicado");
                     alert.setHeaderText(null);
-                    alert.setContentText("Ya existe otro servicio registrado con el nombre \"" + nombreIngresado + "\". ¿Desea continuar de todas formas?");
-                    
+                    alert.setContentText("Ya existe otro servicio con el nombre \"" + nombreIngresado + "\". ¿Continuar?");
                     ButtonType btnSi = new ButtonType("Sí, continuar", ButtonType.OK.getButtonData());
                     ButtonType btnNo = new ButtonType("No, cancelar", ButtonType.CANCEL.getButtonData());
                     alert.getButtonTypes().setAll(btnSi, btnNo);
-
-                    java.util.Optional<ButtonType> resultado = alert.showAndWait();
-                    if (resultado.isPresent() && resultado.get() == btnNo) {
-                        return; // El usuario decidió cancelar
-                    }
+                    if (alert.showAndWait().orElse(btnNo) == btnNo) return; 
                 }
+                
+                // Sacamos FOTO antes de modificar
+                Servicio estadoAnterior = clonarServicio(servicioSeleccionado);
 
                 double precio = FormatoUtil.obtenerValor(txtPrecioSugerido);
                 
@@ -185,10 +199,14 @@ public class ServiciosController implements Initializable {
                 servicioSeleccionado.setCategoria(txtCategoria.getText().trim());
                 servicioSeleccionado.setPrecioSugerido(precio);
 
-                servicioDAO.actualizar(servicioSeleccionado);
-                limpiarCampos();
-                cargarTabla();
-                mostrarAlerta("Servicio actualizado correctamente.");
+                boolean exito = servicioDAO.actualizar(servicioSeleccionado);
+                
+                if (exito) {
+                    registrarAccion(TipoAccion.MODIFICAR, estadoAnterior, clonarServicio(servicioSeleccionado), "Actualizado: " + estadoAnterior.getNombre());
+                    limpiarCampos();
+                    cargarTabla();
+                    mostrarAlerta("Servicio actualizado correctamente.");
+                }
             } catch (NumberFormatException e) {
                 mostrarAlerta("El precio sugerido debe ser un número válido.");
             }
@@ -201,13 +219,72 @@ public class ServiciosController implements Initializable {
     private void eliminarServicio() {
         Servicio servicioSeleccionado = tblServicios.getSelectionModel().getSelectedItem();
         if (servicioSeleccionado != null) {
-            servicioDAO.eliminar(servicioSeleccionado.getId());
-            limpiarCampos();
-            cargarTabla();
-            mostrarAlerta("Servicio eliminado correctamente.");
+            
+            // Sacamos FOTO antes de eliminar
+            Servicio estadoAnterior = clonarServicio(servicioSeleccionado);
+            
+            boolean exito = servicioDAO.eliminar(servicioSeleccionado.getId());
+            
+            if (exito) {
+                registrarAccion(TipoAccion.ELIMINAR, estadoAnterior, null, "Borrado: " + estadoAnterior.getNombre());
+                limpiarCampos();
+                cargarTabla();
+                mostrarAlerta("Servicio eliminado correctamente.");
+            } else {
+                mostrarAlerta("Error al eliminar el servicio.");
+            }
         } else {
             mostrarAlerta("Por favor, seleccione un servicio de la tabla.");
         }
+    }
+
+    // --- LÓGICA DE LA MÁQUINA DEL TIEMPO (DESHACER) ---
+    @FXML
+    private void deshacerCambio() {
+        AccionHistorial accion = cmbHistorial.getValue();
+        if (accion == null) {
+            mostrarAlerta("Seleccione del menú desplegable el cambio que desea deshacer.");
+            return;
+        }
+
+        boolean exito = false;
+        
+        if (accion.tipo == TipoAccion.AGREGAR) {
+            exito = servicioDAO.eliminar(accion.servicioNuevo.getId());
+        } else if (accion.tipo == TipoAccion.MODIFICAR) {
+            exito = servicioDAO.actualizar(accion.servicioAnterior);
+        } else if (accion.tipo == TipoAccion.ELIMINAR) {
+            exito = servicioDAO.insertarConId(accion.servicioAnterior);
+        }
+
+        if (exito) {
+            listaHistorialAcciones.remove(accion);
+            cmbHistorial.getSelectionModel().clearSelection();
+            limpiarCampos();
+            cargarTabla();
+            mostrarAlerta("El cambio ha sido deshecho y el registro restaurado.");
+        } else {
+            mostrarAlerta("Ocurrió un error al intentar deshacer el cambio.");
+        }
+    }
+
+    private void registrarAccion(TipoAccion tipo, Servicio anterior, Servicio nuevo, String descripcion) {
+        AccionHistorial nuevaAccion = new AccionHistorial(tipo, anterior, nuevo, descripcion);
+        listaHistorialAcciones.add(0, nuevaAccion); 
+        
+        if (listaHistorialAcciones.size() > 5) {
+            listaHistorialAcciones.remove(5);
+        }
+        cmbHistorial.getSelectionModel().selectFirst();
+    }
+
+    private Servicio clonarServicio(Servicio s) {
+        Servicio copia = new Servicio();
+        copia.setId(s.getId());
+        copia.setNombre(s.getNombre());
+        copia.setCategoria(s.getCategoria());
+        copia.setPrecioSugerido(s.getPrecioSugerido());
+        return copia;
     }
 
     @FXML
@@ -227,7 +304,6 @@ public class ServiciosController implements Initializable {
         alert.showAndWait();
     }
 
-    // Método para los puntos en los precios
     private <T> void configurarColumnaDinero(TableColumn<T, Double> columna) {
         columna.setCellFactory(col -> new TableCell<T, Double>() {
             @Override
@@ -243,5 +319,27 @@ public class ServiciosController implements Initializable {
                 }
             }
         });
+    }
+
+    // --- CLASES AUXILIARES ---
+    private enum TipoAccion { AGREGAR, MODIFICAR, ELIMINAR }
+
+    private class AccionHistorial {
+        TipoAccion tipo;
+        Servicio servicioAnterior;
+        Servicio servicioNuevo;
+        String descripcion;
+
+        public AccionHistorial(TipoAccion tipo, Servicio anterior, Servicio nuevo, String descripcion) {
+            this.tipo = tipo;
+            this.servicioAnterior = anterior;
+            this.servicioNuevo = nuevo;
+            this.descripcion = descripcion;
+        }
+
+        @Override
+        public String toString() {
+            return descripcion;
+        }
     }
 }
