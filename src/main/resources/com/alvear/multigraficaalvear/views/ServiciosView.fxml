@@ -30,7 +30,7 @@
 
                     <VBox spacing="5.0" HBox.hgrow="ALWAYS">
                         <Label styleClass="label-form" text="Precio Sugerido" />
-                        <TextField fx:id="txtPrecioSugerido" promptText="0.00" styleClass="input-form" />
+                        <TextField fx:id="txtPrecioSugerido" promptText="0,00" styleClass="input-form" />
                     </VBox>
                 </children>
             </HBox>

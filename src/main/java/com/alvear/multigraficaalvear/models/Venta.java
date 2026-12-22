@@ -1,5 +1,6 @@
 package com.alvear.multigraficaalvear.models;
 
+import com.alvear.multigraficaalvear.utils.Importes;
 import java.time.LocalDate;
 
 public class Venta {
@@ -49,6 +50,23 @@ public class Venta {
 
     public double getMontoRecibido() { return montoRecibido; }
     public void setMontoRecibido(double montoRecibido) { this.montoRecibido = montoRecibido; }
+
+    public double getSaldoPendiente() {
+        return (Importes.centavos(montoTotal) - Importes.centavos(montoRecibido)) / 100.0;
+    }
+
+    // Para un abono nuevo el importe anterior es cero.
+    public double recibidoConCambio(double anterior, double nuevo) {
+        long importe = Importes.validar(nuevo);
+        if (importe <= 0) throw new IllegalArgumentException("El pago debe ser mayor a cero.");
+        long otrosPagos = Importes.centavos(montoRecibido) - Importes.centavos(anterior);
+        if (otrosPagos < 0) throw new IllegalArgumentException("El historial no coincide con el total cobrado.");
+        long maximo = Importes.centavos(montoTotal) - otrosPagos;
+        if (importe > maximo) {
+            throw new IllegalArgumentException("El pago no puede superar $ " + Importes.formato(maximo / 100.0) + ".");
+        }
+        return (otrosPagos + importe) / 100.0;
+    }
 
     public LocalDate getFecha() { return fecha; }
     public void setFecha(LocalDate fecha) { this.fecha = fecha; }

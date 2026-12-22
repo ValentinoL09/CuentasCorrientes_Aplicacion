@@ -19,7 +19,8 @@ import javafx.scene.control.Label;
 
 import java.io.FileOutputStream;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
+import java.sql.SQLException;
+import java.util.Locale;
 
 public class CajaDiariaController {
 
@@ -30,7 +31,7 @@ public class CajaDiariaController {
     @FXML private Label lblTotalACobrar;   
     @FXML private Label lblTotalCobrado;   
 
-    private final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    private final CajaDAO caja = new CajaDAO();
 
     // =========================================================================
     // PERSISTENCIA DE SESIÓN
@@ -107,43 +108,40 @@ public class CajaDiariaController {
 
     @FXML
     private void calcularCajaDesdeBoton() {
-        LocalDate fechaInicio = dpFechaInicio.getValue();
-        LocalDate fechaFin = dpFechaFin.getValue();
-        if (fechaInicio != null && fechaFin != null) {
-            calcularCaja(fechaInicio, fechaFin);
-        }
+        calcularCaja(dpFechaInicio.getValue(), dpFechaFin.getValue());
     }
 
-    private void calcularCaja(LocalDate fechaInicio, LocalDate fechaFin) {
-        String inicio = fechaInicio.format(formatter);
-        String fin = fechaFin.format(formatter);
+    private String formatear(double valor) {
+        return String.format(Locale.forLanguageTag("es-AR"), "%,.2f", valor);
+    }
 
-        // 1. VENTAS TOTALES
-        double ventasTotales = CajaDAO.getInstance().obtenerTotalFacturadoPorRango(inicio, fin);
-        
-        // 2. TOTAL A COBRAR
-        double totalACobrar = CajaDAO.getInstance().obtenerTotalACobrarPorRango(inicio, fin);
-
-        // 3. TOTAL COBRADO
-        double pagosIniciales = CajaDAO.getInstance().obtenerPagosInicialesPorRango(inicio, fin);
-        double cobrosCuentas = CajaDAO.getInstance().obtenerPagosCuentasCorrientesPorRango(inicio, fin);
-        double totalCobrado = pagosIniciales + cobrosCuentas; 
-
-        // Actualizamos la memoria estática de la sesión
-        sesionFechaInicio = fechaInicio;
-        sesionFechaFin = fechaFin;
-
-        // Mostramos en la pantalla
-        lblVentasTotales.setText(String.format("%.2f", ventasTotales));
-        lblTotalACobrar.setText(String.format("%.2f", totalACobrar));
-        lblTotalCobrado.setText(String.format("%.2f", totalCobrado));
+    private CajaDAO.Resumen calcularCaja(LocalDate inicio, LocalDate fin) {
+        try {
+            CajaDAO.Resumen resumen = caja.calcular(inicio, fin);
+            sesionFechaInicio = inicio;
+            sesionFechaFin = fin;
+            lblVentasTotales.setText(formatear(resumen.ventas()));
+            lblTotalACobrar.setText(formatear(resumen.pendiente()));
+            lblTotalCobrado.setText(formatear(resumen.cobrado()));
+            return resumen;
+        } catch (SQLException | IllegalArgumentException e) {
+            lblVentasTotales.setText("—");
+            lblTotalACobrar.setText("—");
+            lblTotalCobrado.setText("—");
+            new Alert(Alert.AlertType.ERROR, "No se pudo calcular el cierre. " + e.getMessage()).showAndWait();
+            return null;
+        }
     }
 
     @FXML
     private void exportarPDF() {
+        LocalDate inicio = dpFechaInicio.getValue();
+        LocalDate fin = dpFechaFin.getValue();
+        CajaDAO.Resumen resumen = calcularCaja(inicio, fin);
+        if (resumen == null) return;
         try {
-            String fechaInicio = dpFechaInicio.getValue() != null ? dpFechaInicio.getValue().toString() : LocalDate.now().toString();
-            String fechaFin = dpFechaFin.getValue() != null ? dpFechaFin.getValue().toString() : LocalDate.now().toString();
+            String fechaInicio = inicio.toString();
+            String fechaFin = fin.toString();
             String nombreArchivo = "Reporte_Caja_" + fechaInicio + "_al_" + fechaFin + ".pdf";
 
             Document document = new Document();
@@ -187,15 +185,15 @@ public class CajaDiariaController {
             PdfPCell celdaF1 = new PdfPCell(new Phrase("Ventas Totales", fuenteTablaBody));
             celdaF1.setPadding(10);
             tabla.addCell(celdaF1);
-            PdfPCell celdaF1V = new PdfPCell(new Phrase("$ " + lblVentasTotales.getText(), fuenteTablaBody));
+            PdfPCell celdaF1V = new PdfPCell(new Phrase("$ " + formatear(resumen.ventas()), fuenteTablaBody));
             celdaF1V.setHorizontalAlignment(Element.ALIGN_RIGHT);
             celdaF1V.setPadding(10);
             tabla.addCell(celdaF1V);
 
-            PdfPCell celdaF2 = new PdfPCell(new Phrase("Total a Cobrar", fuenteTablaBody));
+            PdfPCell celdaF2 = new PdfPCell(new Phrase("Pendiente al cierre de las ventas del período", fuenteTablaBody));
             celdaF2.setPadding(10);
             tabla.addCell(celdaF2);
-            PdfPCell celdaF2V = new PdfPCell(new Phrase("$ " + lblTotalACobrar.getText(), fuenteTablaBody));
+            PdfPCell celdaF2V = new PdfPCell(new Phrase("$ " + formatear(resumen.pendiente()), fuenteTablaBody));
             celdaF2V.setHorizontalAlignment(Element.ALIGN_RIGHT);
             celdaF2V.setPadding(10);
             tabla.addCell(celdaF2V);
@@ -204,7 +202,7 @@ public class CajaDiariaController {
             celdaF3.setHorizontalAlignment(Element.ALIGN_RIGHT);
             celdaF3.setPadding(15);
             tabla.addCell(celdaF3);
-            PdfPCell celdaF3V = new PdfPCell(new Phrase("$ " + lblTotalCobrado.getText(), fuenteDestacada));
+            PdfPCell celdaF3V = new PdfPCell(new Phrase("$ " + formatear(resumen.cobrado()), fuenteDestacada));
             celdaF3V.setHorizontalAlignment(Element.ALIGN_RIGHT);
             celdaF3V.setPadding(15);
             tabla.addCell(celdaF3V);
@@ -225,6 +223,7 @@ public class CajaDiariaController {
 
         } catch (Exception e) {
             e.printStackTrace();
+            new Alert(Alert.AlertType.ERROR, "No se pudo guardar el PDF. Compruebe que el archivo esté cerrado y que tenga permisos de escritura.").showAndWait();
         }
     }
 }

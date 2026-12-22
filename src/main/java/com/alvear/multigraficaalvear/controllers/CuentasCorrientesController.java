@@ -4,190 +4,243 @@ import com.alvear.multigraficaalvear.daos.PagoDAO;
 import com.alvear.multigraficaalvear.daos.VentaDAO;
 import com.alvear.multigraficaalvear.models.Pago;
 import com.alvear.multigraficaalvear.models.Venta;
-import javafx.beans.property.SimpleDoubleProperty;
-import javafx.beans.property.SimpleStringProperty;
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
-import javafx.fxml.FXML;
-import javafx.fxml.Initializable;
-import javafx.scene.control.Alert;
-import javafx.scene.control.Button;
-import javafx.scene.control.DateCell;
-import javafx.scene.control.DatePicker;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableView;
-import javafx.scene.control.TextField;
-import javafx.scene.control.TableCell;
-import javafx.scene.control.cell.PropertyValueFactory;
 import com.alvear.multigraficaalvear.utils.FormatoUtil;
+import com.alvear.multigraficaalvear.utils.Importes;
+import javafx.application.Platform;
+import javafx.collections.FXCollections;
+import javafx.fxml.FXML;
+import javafx.scene.control.*;
+import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
 
-import java.net.URL;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
+import java.sql.SQLException;
 import java.time.LocalDate;
-import java.util.ResourceBundle;
-import java.util.stream.Collectors;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
 
-public class CuentasCorrientesController implements Initializable {
+public class CuentasCorrientesController {
+    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
-    // --- TABLA MAESTRA (VENTAS) ---
+    @FXML private TextField txtBuscar;
+    @FXML private CheckBox chkSaldadas;
     @FXML private TableView<Venta> tblVentas;
     @FXML private TableColumn<Venta, Integer> colIdVenta;
-    @FXML private TableColumn<Venta, String> colCliente; 
-    @FXML private TableColumn<Venta, Double> colTotal;
-    @FXML private TableColumn<Venta, Double> colRecibido;
-    @FXML private TableColumn<Venta, Double> colSaldoPendiente;
-    
-    // --- TABLA DETALLE (PAGOS) ---
+    @FXML private TableColumn<Venta, LocalDate> colFecha;
+    @FXML private TableColumn<Venta, String> colCliente;
+    @FXML private TableColumn<Venta, Double> colTotal, colRecibido, colSaldoPendiente;
+    @FXML private Label lblHistorial, lblSinPagos;
     @FXML private TableView<Pago> tblPagos;
-    @FXML private TableColumn<Pago, String> colPagoFecha;
+    @FXML private TableColumn<Pago, Integer> colPagoId;
+    @FXML private TableColumn<Pago, LocalDate> colPagoFecha;
     @FXML private TableColumn<Pago, Double> colPagoMonto;
-
-    // --- CONTROLES DE PAGO ---
-    @FXML private DatePicker dpFechaPago; // Nuevo DatePicker
+    @FXML private Button btnEditarPago;
+    @FXML private HBox panelPago;
+    @FXML private DatePicker dpFechaPago;
     @FXML private TextField txtMontoPagar;
-    @FXML private Button btnRegistrarPago;
 
-    private final VentaDAO ventaDAO;
-    private final PagoDAO pagoDAO;
-    private ObservableList<Venta> listaVentasImpagas;
+    private final VentaDAO ventaDAO = new VentaDAO();
+    private final PagoDAO pagoDAO = new PagoDAO();
+    private List<Venta> ventas = List.of();
 
-    public CuentasCorrientesController() {
-        this.ventaDAO = new VentaDAO();
-        this.pagoDAO = new PagoDAO();
-    }
-
-    @Override
-    public void initialize(URL url, ResourceBundle resourceBundle) {
+    @FXML
+    private void initialize() {
         colIdVenta.setCellValueFactory(new PropertyValueFactory<>("id"));
-        colCliente.setCellValueFactory(cellData -> new SimpleStringProperty(cellData.getValue().getNombreCliente()));
+        colCliente.setCellValueFactory(new PropertyValueFactory<>("nombreCliente"));
         colTotal.setCellValueFactory(new PropertyValueFactory<>("montoTotal"));
         colRecibido.setCellValueFactory(new PropertyValueFactory<>("montoRecibido"));
-        colSaldoPendiente.setCellValueFactory(cellData -> {
-            double saldo = cellData.getValue().getMontoTotal() - cellData.getValue().getMontoRecibido();
-            return new SimpleDoubleProperty(saldo).asObject();
-        });
-
-        colPagoFecha.setCellValueFactory(cellData -> new SimpleStringProperty(cellData.getValue().getFecha().toString()));
+        colSaldoPendiente.setCellValueFactory(new PropertyValueFactory<>("saldoPendiente"));
+        colPagoId.setCellValueFactory(new PropertyValueFactory<>("id"));
         colPagoMonto.setCellValueFactory(new PropertyValueFactory<>("montoPagado"));
+        configurarFecha(colFecha);
+        configurarFecha(colPagoFecha);
+        FormatoUtil.configurarColumnaDinero(colTotal);
+        FormatoUtil.configurarColumnaDinero(colRecibido);
+        FormatoUtil.configurarColumnaDinero(colSaldoPendiente);
+        FormatoUtil.configurarColumnaDinero(colPagoMonto);
+        FormatoUtil.aplicarFormatoImporte(txtMontoPagar);
 
-        configurarColumnaDinero(colTotal);
-        configurarColumnaDinero(colRecibido);
-        configurarColumnaDinero(colSaldoPendiente);
-        configurarColumnaDinero(colPagoMonto);
-
-        tblVentas.getSelectionModel().selectedItemProperty().addListener((obs, oldSel, newSel) -> {
-            if (newSel != null) {
-                cargarHistorialDePagos(newSel.getId());
-            } else {
-                tblPagos.getItems().clear();
-            }
-        });
-
-        cargarTabla();
-        FormatoUtil.aplicarFormatoNumerico(txtMontoPagar);
-        
-        // Seteamos la fecha de hoy por defecto al iniciar
+        btnEditarPago.disableProperty().bind(tblPagos.getSelectionModel().selectedItemProperty().isNull());
+        panelPago.setDisable(true);
         dpFechaPago.setValue(LocalDate.now());
-
-        // Restringir el DatePicker para que no permita seleccionar fechas futuras
         dpFechaPago.setDayCellFactory(picker -> new DateCell() {
             @Override
-            public void updateItem(LocalDate date, boolean empty) {
-                super.updateItem(date, empty);
-                if (date.isAfter(LocalDate.now())) {
-                    setDisable(true);
-                    setStyle("-fx-background-color: #e0e0e0;"); // Color gris para los días bloqueados
-                }
+            public void updateItem(LocalDate dia, boolean vacio) {
+                super.updateItem(dia, vacio);
+                Venta venta = seleccionada();
+                setDisable(vacio || dia == null || dia.isAfter(LocalDate.now())
+                        || (venta != null && dia.isBefore(venta.getFecha())));
+            }
+        });
+        tblVentas.getSelectionModel().selectedItemProperty().addListener((obs, antes, venta) -> mostrarPagos(venta));
+        txtBuscar.textProperty().addListener((obs, antes, texto) -> filtrar(null));
+        chkSaldadas.selectedProperty().addListener((obs, antes, valor) -> filtrar(seleccionada()));
+        recargar(null);
+    }
+
+    private <T> void configurarFecha(TableColumn<T, LocalDate> columna) {
+        columna.setCellValueFactory(new PropertyValueFactory<>("fecha"));
+        columna.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(LocalDate fecha, boolean vacia) {
+                super.updateItem(fecha, vacia);
+                setText(vacia || fecha == null ? null : FECHA.format(fecha));
             }
         });
     }
 
-    private void cargarTabla() {
-        listaVentasImpagas = FXCollections.observableArrayList(
-                ventaDAO.obtenerTodas().stream()
-                        .filter(v -> v.getMontoTotal() > v.getMontoRecibido())
-                        .collect(Collectors.toList())
-        );
-        tblVentas.setItems(listaVentasImpagas);
+    private Venta seleccionada() {
+        return tblVentas.getSelectionModel().getSelectedItem();
     }
 
-    private void cargarHistorialDePagos(int ventaId) {
-        ObservableList<Pago> listaPagos = FXCollections.observableArrayList(pagoDAO.obtenerPorVenta(ventaId));
-        tblPagos.setItems(listaPagos);
+    private void recargar(Venta previa) {
+        try {
+            ventas = ventaDAO.obtenerTodas();
+            filtrar(previa);
+        } catch (SQLException e) {
+            ventas = List.of();
+            filtrar(null);
+            error("No se pudo actualizar la lista. Vuelva a abrir Cuentas corrientes antes de continuar.", e);
+        }
+    }
+
+    private void filtrar(Venta previa) {
+        String filtro = txtBuscar.getText().strip().toLowerCase(Locale.ROOT);
+        var visibles = ventas.stream()
+                .filter(v -> chkSaldadas.isSelected() || v.getSaldoPendiente() > 0)
+                .filter(v -> v.getNombreCliente().toLowerCase(Locale.ROOT).contains(filtro)
+                        || Integer.toString(v.getId()).equals(filtro)).toList();
+        tblVentas.getSelectionModel().clearSelection();
+        tblVentas.setItems(FXCollections.observableArrayList(visibles));
+        if (previa != null) {
+            visibles.stream().filter(v -> v.getId() == previa.getId()).findFirst().ifPresent(v -> {
+                tblVentas.getSelectionModel().select(v);
+                tblVentas.scrollTo(v);
+            });
+        }
+    }
+
+    private void mostrarPagos(Venta venta) {
+        tblPagos.getSelectionModel().clearSelection();
+        tblPagos.getItems().clear();
+        panelPago.setDisable(true);
+        txtMontoPagar.clear();
+        dpFechaPago.setValue(LocalDate.now());
+        lblHistorial.setText("Historial de pagos");
+        lblSinPagos.setText("Seleccioná una venta para ver sus pagos.");
+        if (venta == null) return;
+
+        lblHistorial.setText("Pagos de la venta Nº " + venta.getId()
+                + (venta.getSaldoPendiente() == 0 ? "  ·  Saldada" : ""));
+        lblSinPagos.setText("Esta venta todavía no tiene pagos registrados.");
+        try {
+            tblPagos.getItems().setAll(pagoDAO.obtenerPorVenta(venta.getId()));
+            panelPago.setDisable(venta.getSaldoPendiente() <= 0);
+        } catch (SQLException e) {
+            lblSinPagos.setText("No se pudo consultar el historial.");
+            error("No se pudieron cargar los pagos de esta venta.", e);
+        }
     }
 
     @FXML
     private void registrarPago() {
-        Venta ventaSeleccionada = tblVentas.getSelectionModel().getSelectedItem();
-        if (ventaSeleccionada == null) {
-            mostrarAlerta("Por favor, seleccione una cuenta de la tabla.", Alert.AlertType.WARNING);
-            return;
-        }
-
-        double montoPagar;
+        Venta venta = seleccionada();
+        if (venta == null || panelPago.isDisabled()) return;
         try {
-            montoPagar = FormatoUtil.obtenerValor(txtMontoPagar);
-        } catch (NumberFormatException e) {
-            mostrarAlerta("El monto a pagar debe ser un numero valido.", Alert.AlertType.WARNING);
+            double monto = FormatoUtil.obtenerValor(txtMontoPagar);
+            pagoDAO.registrar(venta, new Pago(venta.getId(), monto, dpFechaPago.getValue()));
+        } catch (IllegalArgumentException e) {
+            aviso(e.getMessage());
+            return;
+        } catch (IllegalStateException e) {
+            recargar(venta);
+            aviso(e.getMessage());
+            return;
+        } catch (SQLException e) {
+            error("No se pudo confirmar el pago. Revise el historial antes de reintentar.", e);
             return;
         }
-
-        if (montoPagar <= 0) {
-            mostrarAlerta("El monto a pagar debe ser mayor a 0.", Alert.AlertType.WARNING);
-            return;
-        }
-
-        double saldoPendiente = ventaSeleccionada.getMontoTotal() - ventaSeleccionada.getMontoRecibido();
-        if (montoPagar > saldoPendiente) {
-            mostrarAlerta("El monto a pagar no puede superar el saldo pendiente ($" + saldoPendiente + ").", Alert.AlertType.WARNING);
-            return;
-        }
-
-        // Tomamos la fecha del DatePicker (si lo borraron, forzamos a hoy para que no explote)
-        LocalDate fechaSeleccionada = dpFechaPago.getValue() != null ? dpFechaPago.getValue() : LocalDate.now();
-
-        Pago pago = new Pago();
-        pago.setVentaId(ventaSeleccionada.getId());
-        pago.setMontoPagado(montoPagar);
-        pago.setFecha(fechaSeleccionada);
-        pagoDAO.insertar(pago);
-
-        ventaSeleccionada.setMontoRecibido(ventaSeleccionada.getMontoRecibido() + montoPagar);
-        ventaDAO.actualizar(ventaSeleccionada);
-
-        txtMontoPagar.clear();
-        dpFechaPago.setValue(LocalDate.now()); // Reseteamos el calendario a hoy
-        
-        int idVentaActual = ventaSeleccionada.getId();
-        cargarTabla();
-        cargarHistorialDePagos(idVentaActual);
-        
-        mostrarAlerta("Pago registrado correctamente.", Alert.AlertType.INFORMATION);
+        recargar(venta);
+        informar("Pago registrado correctamente.");
     }
 
-    private void mostrarAlerta(String mensaje, Alert.AlertType tipo) {
-        Alert alert = new Alert(tipo);
-        alert.setTitle("Informacion");
-        alert.setHeaderText(null);
-        alert.setContentText(mensaje);
-        alert.showAndWait();
-    }
+    @FXML
+    private void editarPago() {
+        Venta venta = seleccionada();
+        Pago pago = tblPagos.getSelectionModel().getSelectedItem();
+        if (venta == null || pago == null) return;
 
-    private <T> void configurarColumnaDinero(TableColumn<T, Double> columna) {
-        columna.setCellFactory(col -> new TableCell<T, Double>() {
-            @Override
-            protected void updateItem(Double item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null) {
-                    setText(null);
-                } else {
-                    DecimalFormatSymbols simbolos = new DecimalFormatSymbols();
-                    simbolos.setGroupingSeparator('.');
-                    DecimalFormat formato = new DecimalFormat("#,###", simbolos);
-                    setText("$ " + formato.format(item));
-                }
+        Dialog<ButtonType> dialogo = new Dialog<>();
+        dialogo.initOwner(tblVentas.getScene().getWindow());
+        dialogo.setTitle("Modificar pago");
+        dialogo.getDialogPane().getStylesheets().add(
+                getClass().getResource("/com/alvear/multigraficaalvear/css/styles.css").toExternalForm());
+        dialogo.getDialogPane().getStyleClass().add("dialogo-pago");
+        dialogo.setHeaderText(venta.getNombreCliente() + "  ·  Venta Nº " + venta.getId());
+        ButtonType guardar = new ButtonType("Guardar cambio", ButtonBar.ButtonData.OK_DONE);
+        dialogo.getDialogPane().getButtonTypes().addAll(guardar, ButtonType.CANCEL);
+        var boton = dialogo.getDialogPane().lookupButton(guardar);
+        boton.setDisable(true);
+
+        TextField importe = new TextField(Importes.formato(pago.getMontoPagado()));
+        importe.setId("txtNuevoMonto");
+        importe.getStyleClass().add("input-form");
+        Label resultado = new Label("Ingresá el importe correcto del pago.");
+        resultado.setWrapText(true);
+        resultado.setMinHeight(48);
+        Label datos = new Label("Pago Nº " + pago.getId() + " del " + FECHA.format(pago.getFecha())
+                + " por $ " + importe.getText());
+        Label etiqueta = new Label("Nuevo monto del pago ($)");
+        etiqueta.setLabelFor(importe);
+        VBox campos = new VBox(9, datos, etiqueta, importe, resultado);
+        campos.setPrefWidth(425);
+        dialogo.getDialogPane().setContent(campos);
+        importe.textProperty().addListener((obs, previo, actual) -> {
+            boton.setDisable(true);
+            try {
+                double nuevo = FormatoUtil.obtenerValor(importe);
+                double recibido = venta.recibidoConCambio(pago.getMontoPagado(), nuevo);
+                double saldo = (Importes.centavos(venta.getMontoTotal()) - Importes.centavos(recibido)) / 100.0;
+                resultado.getStyleClass().setAll("label", "resultado");
+                resultado.setText("Total pagado  $ " + Importes.formato(recibido)
+                        + "\nSaldo pendiente  $ " + Importes.formato(saldo));
+                boton.setDisable(nuevo == pago.getMontoPagado());
+            } catch (IllegalArgumentException e) {
+                resultado.getStyleClass().setAll("label", "aviso");
+                resultado.setText(e.getMessage());
             }
         });
+        dialogo.setOnShown(event -> Platform.runLater(() -> {
+            importe.requestFocus();
+            importe.selectAll();
+        }));
+        if (dialogo.showAndWait().orElse(ButtonType.CANCEL) != guardar) return;
+
+        try {
+            pagoDAO.corregirMonto(venta, pago, FormatoUtil.obtenerValor(importe));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            recargar(venta);
+            aviso(e.getMessage());
+            return;
+        } catch (SQLException e) {
+            error("No se pudo confirmar la corrección. Revise el historial antes de reintentar.", e);
+            return;
+        }
+        recargar(venta);
+        informar("Pago actualizado. Se conservó la fecha original.");
+    }
+
+    private void error(String mensaje, SQLException e) {
+        e.printStackTrace();
+        new Alert(Alert.AlertType.ERROR, mensaje).showAndWait();
+    }
+
+    private void aviso(String mensaje) {
+        new Alert(Alert.AlertType.WARNING, mensaje).showAndWait();
+    }
+
+    private void informar(String mensaje) {
+        new Alert(Alert.AlertType.INFORMATION, mensaje).showAndWait();
     }
 }

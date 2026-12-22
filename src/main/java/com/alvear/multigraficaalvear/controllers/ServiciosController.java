@@ -3,6 +3,7 @@ package com.alvear.multigraficaalvear.controllers;
 import com.alvear.multigraficaalvear.daos.ServicioDAO;
 import com.alvear.multigraficaalvear.models.Servicio;
 import com.alvear.multigraficaalvear.utils.FormatoUtil;
+import com.alvear.multigraficaalvear.utils.Importes;
 
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -14,8 +15,6 @@ import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 
 import java.net.URL;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
 import java.util.ResourceBundle;
 
 public class ServiciosController implements Initializable {
@@ -55,17 +54,17 @@ public class ServiciosController implements Initializable {
         colCategoria.setCellValueFactory(new PropertyValueFactory<>("categoria"));
         colPrecio.setCellValueFactory(new PropertyValueFactory<>("precioSugerido"));
 
-        configurarColumnaDinero(colPrecio);
+        FormatoUtil.configurarColumnaDinero(colPrecio);
 
         tblServicios.getSelectionModel().selectedItemProperty().addListener((obs, oldSelection, newSelection) -> {
             if (newSelection != null) {
                 txtNombre.setText(newSelection.getNombre());
                 txtCategoria.setText(newSelection.getCategoria() != null ? newSelection.getCategoria() : "");
-                txtPrecioSugerido.setText(String.valueOf((long) newSelection.getPrecioSugerido()));
+                txtPrecioSugerido.setText(Importes.formato(newSelection.getPrecioSugerido()));
             }
         });
         
-        FormatoUtil.aplicarFormatoNumerico(txtPrecioSugerido); 
+        FormatoUtil.aplicarFormatoImporte(txtPrecioSugerido);
         FormatoUtil.aplicarFormatoMayusculas(txtNombre);
         FormatoUtil.aplicarFormatoMayusculas(txtCategoria);
 
@@ -231,7 +230,7 @@ public class ServiciosController implements Initializable {
                 cargarTabla();
                 mostrarAlerta("Servicio eliminado correctamente.");
             } else {
-                mostrarAlerta("Error al eliminar el servicio.");
+                mostrarAlerta("No se pudo eliminar el servicio. Verifique si se usó en una venta.");
             }
         } else {
             mostrarAlerta("Por favor, seleccione un servicio de la tabla.");
@@ -302,23 +301,6 @@ public class ServiciosController implements Initializable {
         alert.setHeaderText(null);
         alert.setContentText(mensaje);
         alert.showAndWait();
-    }
-
-    private <T> void configurarColumnaDinero(TableColumn<T, Double> columna) {
-        columna.setCellFactory(col -> new TableCell<T, Double>() {
-            @Override
-            protected void updateItem(Double item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null) {
-                    setText(null);
-                } else {
-                    DecimalFormatSymbols simbolos = new DecimalFormatSymbols();
-                    simbolos.setGroupingSeparator('.');
-                    DecimalFormat formato = new DecimalFormat("#,###", simbolos);
-                    setText("$ " + formato.format(item));
-                }
-            }
-        });
     }
 
     // --- CLASES AUXILIARES ---

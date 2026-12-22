@@ -46,7 +46,7 @@
                 </VBox>
                 <VBox spacing="5.0">
                     <Label text="Precio Unit." style="-fx-text-fill: white;" />
-                    <TextField fx:id="txtPrecio" promptText="0.00" prefWidth="100" minHeight="40.0" prefHeight="40.0" styleClass="input-form"/>
+                    <TextField fx:id="txtPrecio" promptText="0,00" prefWidth="100" minHeight="40.0" prefHeight="40.0" styleClass="input-form"/>
                 </VBox>
                 <Button onAction="#agregarAlCarrito" text="Agregar" styleClass="btn-form-secundario" minHeight="40.0" prefHeight="40.0"/>
             </HBox>
@@ -70,7 +70,7 @@
                 </VBox>
                 <VBox spacing="5.0">
                     <Label text="Monto Recibido" style="-fx-text-fill: white;" />
-                    <TextField fx:id="txtMontoRecibido" promptText="0.00" prefWidth="120" prefHeight="38.0" styleClass="input-form" />
+                    <TextField fx:id="txtMontoRecibido" promptText="0,00" prefWidth="120" prefHeight="38.0" styleClass="input-form" />
                 </VBox>
                 <VBox spacing="5.0" alignment="CENTER_RIGHT">
                     <Label fx:id="lblTotal" text="Total: $0.00" style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: white;" />

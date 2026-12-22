@@ -10,13 +10,14 @@ import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
 
 import java.net.URL;
+import java.sql.SQLException;
+import java.util.ArrayList;
 import java.time.LocalDate;
 import java.util.ResourceBundle;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
 import java.util.function.BiPredicate;
 
 import com.alvear.multigraficaalvear.utils.FormatoUtil;
+import com.alvear.multigraficaalvear.utils.Importes;
 import com.alvear.multigraficaalvear.daos.*;
 import com.alvear.multigraficaalvear.models.*;
 
@@ -63,7 +64,6 @@ public class VentasController implements Initializable {
     private final ServicioDAO servicioDAO;
     private final VentaDAO ventaDAO;
     private final DetalleVentaDAO detalleVentaDAO;
-    private final PagoDAO pagoDAO;
 
     private ObservableList<DetalleVenta> carrito;
     private ObservableList<Venta> listaHistorial;
@@ -73,7 +73,6 @@ public class VentasController implements Initializable {
         this.servicioDAO = new ServicioDAO();
         this.ventaDAO = new VentaDAO();
         this.detalleVentaDAO = new DetalleVentaDAO();
-        this.pagoDAO = new PagoDAO();
     }
 
     @Override
@@ -97,21 +96,22 @@ public class VentasController implements Initializable {
         colDetHistPrecio.setCellValueFactory(cell -> new javafx.beans.property.SimpleObjectProperty<>(cell.getValue().getPrecioUnitario()));
         colDetHistSub.setCellValueFactory(cell -> new javafx.beans.property.SimpleObjectProperty<>(cell.getValue().getSubtotal()));
 
-        configurarColumnaDinero(colPrecioUnitario);
-        configurarColumnaDinero(colSubtotal);
-        configurarColumnaDinero(colHistTotal);
-        configurarColumnaDinero(colDetHistPrecio);
-        configurarColumnaDinero(colDetHistSub);
+        FormatoUtil.configurarColumnaDinero(colPrecioUnitario);
+        FormatoUtil.configurarColumnaDinero(colSubtotal);
+        FormatoUtil.configurarColumnaDinero(colHistTotal);
+        FormatoUtil.configurarColumnaDinero(colDetHistPrecio);
+        FormatoUtil.configurarColumnaDinero(colDetHistSub);
 
         cargarClientes();
         cargarServicios();
         cargarHistorial();
 
+        dpFechaVenta.setEditable(false);
         dpFechaVenta.setValue(LocalDate.now());
 
         FormatoUtil.aplicarFormatoNumerico(txtCantidad);
-        FormatoUtil.aplicarFormatoNumerico(txtPrecio);
-        FormatoUtil.aplicarFormatoNumerico(txtMontoRecibido);
+        FormatoUtil.aplicarFormatoImporte(txtPrecio);
+        FormatoUtil.aplicarFormatoImporte(txtMontoRecibido);
         FormatoUtil.aplicarFormatoMayusculas(txtDetalle);
 
         tblHistorial.getSelectionModel().selectedItemProperty().addListener((obs, oldSel, newSel) -> {
@@ -127,10 +127,7 @@ public class VentasController implements Initializable {
             @Override
             public void updateItem(LocalDate date, boolean empty) {
                 super.updateItem(date, empty);
-                if (date.isAfter(LocalDate.now())) {
-                    setDisable(true);
-                    setStyle("-fx-background-color: #e0e0e0;");
-                }
+                setDisable(empty || date == null || date.isAfter(LocalDate.now()));
             }
         });
 
@@ -275,7 +272,7 @@ public class VentasController implements Initializable {
         cmbServicios.setOnAction(e -> {
             Servicio s = cmbServicios.getValue();
             if (s != null) {
-                txtPrecio.setText(String.valueOf((long) s.getPrecioSugerido()));
+                txtPrecio.setText(Importes.formato(s.getPrecioSugerido()));
             } else {
                 txtPrecio.clear(); // Si escriben algo que no existe, se borra el precio
             }
@@ -283,8 +280,13 @@ public class VentasController implements Initializable {
     }
 
     private void cargarHistorial() {
-        listaHistorial = FXCollections.observableArrayList(ventaDAO.obtenerTodas());
-        tblHistorial.setItems(listaHistorial);
+        try {
+            listaHistorial = FXCollections.observableArrayList(ventaDAO.obtenerTodas());
+            tblHistorial.setItems(listaHistorial);
+        } catch (SQLException e) {
+            tblHistorial.getItems().clear();
+            mostrarAlerta("No se pudo cargar el historial de ventas.", Alert.AlertType.ERROR);
+        }
     }
 
     private void cargarDetallesDeVentaSeleccionada(int ventaId) {
@@ -306,7 +308,7 @@ public class VentasController implements Initializable {
         }
 
         try {
-            int cantidad = (int) FormatoUtil.obtenerValor(txtCantidad);
+            int cantidad = Integer.parseInt(txtCantidad.getText().replace(".", ""));
             double precio = FormatoUtil.obtenerValor(txtPrecio);
 
             DetalleVenta d = new DetalleVenta();
@@ -314,9 +316,11 @@ public class VentasController implements Initializable {
             d.setNombreServicio(s.getNombre());
             d.setCantidad(cantidad);
             d.setPrecioUnitario(precio);
+            var articulos = new ArrayList<>(carrito);
+            articulos.add(d);
+            double total = VentaDAO.calcularTotal(articulos);
             carrito.add(d);
-            
-            actualizarTotal();
+            lblTotal.setText("Total: $" + Importes.formato(total));
             txtCantidad.clear();
             txtPrecio.clear();
             
@@ -325,17 +329,10 @@ public class VentasController implements Initializable {
             cmbServicios.getEditor().clear(); 
 
         } catch (NumberFormatException e) {
-            mostrarAlerta("Formato de número incorrecto en cantidad o precio.", Alert.AlertType.WARNING);
+            mostrarAlerta("Verifique la cantidad y el precio. Use coma para los centavos.", Alert.AlertType.WARNING);
+        } catch (IllegalArgumentException e) {
+            mostrarAlerta(e.getMessage(), Alert.AlertType.WARNING);
         }
-    }
-
-    private void actualizarTotal() {
-        double total = carrito.stream().mapToDouble(d -> d.getCantidad() * d.getPrecioUnitario()).sum();
-        
-        DecimalFormatSymbols simbolos = new DecimalFormatSymbols();
-        simbolos.setGroupingSeparator('.');
-        DecimalFormat formato = new DecimalFormat("#,###", simbolos);
-        lblTotal.setText("Total: $" + formato.format(total));
     }
 
     @FXML
@@ -351,6 +348,7 @@ public class VentasController implements Initializable {
         cmbServicios.getSelectionModel().clearSelection();
         cmbServicios.getEditor().clear(); // Limpia la caja de texto predictiva
         
+        dpFechaVenta.setValue(LocalDate.now());
         carrito.clear();
         lblTotal.setText("Total: $0");
     }
@@ -366,7 +364,7 @@ public class VentasController implements Initializable {
             return;
         }
 
-        double total = carrito.stream().mapToDouble(d -> d.getCantidad() * d.getPrecioUnitario()).sum();
+        double total = VentaDAO.calcularTotal(carrito);
         double montoRecibido = 0.0;
         
         if (!txtMontoRecibido.getText().trim().isEmpty()) {
@@ -393,20 +391,15 @@ public class VentasController implements Initializable {
         v.setFecha(fechaSeleccionada);
         v.setDetalle(txtDetalle.getText());
 
-        int idVenta = ventaDAO.insertar(v);
-        if (idVenta == -1) {
-            mostrarAlerta("Error al registrar la venta en la BD.", Alert.AlertType.ERROR);
+        try {
+            ventaDAO.registrar(v, carrito);
+        } catch (IllegalArgumentException e) {
+            mostrarAlerta(e.getMessage(), Alert.AlertType.WARNING);
             return;
-        }
-
-        for (DetalleVenta d : carrito) {
-            d.setVentaId(idVenta);
-            detalleVentaDAO.insertar(d);
-        }
-
-        if (montoRecibido > 0) {
-            Pago p = new Pago(idVenta, montoRecibido, fechaSeleccionada);
-            pagoDAO.insertar(p);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            mostrarAlerta("No se pudo guardar la venta. Revise el historial antes de reintentar.", Alert.AlertType.ERROR);
+            return;
         }
 
         limpiarFormulario();
@@ -421,20 +414,4 @@ public class VentasController implements Initializable {
         alert.showAndWait();
     }
 
-    private <T> void configurarColumnaDinero(TableColumn<T, Double> columna) {
-        columna.setCellFactory(col -> new TableCell<T, Double>() {
-            @Override
-            protected void updateItem(Double item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null) {
-                    setText(null);
-                } else {
-                    DecimalFormatSymbols simbolos = new DecimalFormatSymbols();
-                    simbolos.setGroupingSeparator('.');
-                    DecimalFormat formato = new DecimalFormat("#,###", simbolos);
-                    setText("$ " + formato.format(item));
-                }
-            }
-        });
-    }
 }

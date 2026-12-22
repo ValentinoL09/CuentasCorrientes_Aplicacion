@@ -5,6 +5,7 @@ import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.stage.Stage;
 
 public class MainApp extends Application {
@@ -22,6 +23,9 @@ public class MainApp extends Application {
             primaryStage.show();
         } catch (Exception e) {
             e.printStackTrace();
+            new Alert(Alert.AlertType.ERROR,
+                    "No se pudo iniciar el sistema. Verifique la base de datos y los permisos de la carpeta.\n"
+                    + e.getMessage()).showAndWait();
         }
     }
 

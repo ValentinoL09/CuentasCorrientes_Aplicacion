@@ -2,6 +2,8 @@ package com.alvear.multigraficaalvear.utils;
 
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
 import javafx.scene.control.TextField;
 
 public class FormatoUtil {
@@ -35,10 +37,30 @@ public class FormatoUtil {
         });
     }
 
-    // Método estático "mágico" para limpiar el punto y convertir a Double en una sola línea
-    public static double obtenerValor(TextField textField) {
-        String limpio = textField.getText().replace(".", "");
-        return Double.parseDouble(limpio);
+    public static void aplicarFormatoImporte(TextField campo) {
+        campo.focusedProperty().addListener((obs, anterior, enfocado) -> {
+            if (campo.getText().isBlank()) return;
+            try {
+                String importe = Importes.formato(obtenerValor(campo));
+                campo.setText(enfocado ? importe.replace(".", "") : importe);
+            } catch (NumberFormatException e) {
+                // Mantener el texto inválido para que el usuario lo corrija.
+            }
+        });
+    }
+
+    public static double obtenerValor(TextField campo) {
+        return Importes.leer(campo.getText().trim());
+    }
+
+    public static <T> void configurarColumnaDinero(TableColumn<T, Double> columna) {
+        columna.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(Double valor, boolean vacia) {
+                super.updateItem(valor, vacia);
+                setText(vacia || valor == null ? null : "$ " + Importes.formato(valor));
+            }
+        });
     }
 
     // Método estático para aplicar formato de mayúscula en la primera letra de cada palabra

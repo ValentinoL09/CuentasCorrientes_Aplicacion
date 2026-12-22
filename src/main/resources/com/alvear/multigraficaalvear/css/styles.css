@@ -246,3 +246,60 @@
 .btn-redondeado-gris:hover {
     -fx-background-color: #d5d5d5;
 }
+
+.fondo-cuentas {
+    -fx-background-color: #1a1a20;
+    -fx-padding: 30;
+}
+
+/* Corrección de pagos */
+#btnEditarPago {
+    -fx-text-fill: #ede2ff;
+    -fx-border-color: #a568ea;
+    -fx-padding: 7 16;
+    -fx-font-weight: bold;
+}
+#btnEditarPago:hover {
+    -fx-background-color: #533279;
+}
+.dialogo-pago {
+    -fx-background-color: #25252e;
+    -fx-padding: 8;
+}
+.dialogo-pago .label {
+    -fx-text-fill: #f4f1fb;
+    -fx-font-size: 14px;
+}
+.dialogo-pago > .header-panel {
+    -fx-background-color: transparent;
+}
+.dialogo-pago > .header-panel .label {
+    -fx-text-fill: #ffac47;
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+}
+.dialogo-pago #txtNuevoMonto {
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+}
+.dialogo-pago .resultado {
+    -fx-text-fill: #84e4c2;
+    -fx-font-weight: bold;
+}
+.dialogo-pago .aviso {
+    -fx-text-fill: #ffbe83;
+}
+.dialogo-pago .button {
+    -fx-padding: 9 16;
+    -fx-text-fill: white;
+    -fx-background-radius: 5;
+    -fx-background-color: #474758;
+    -fx-cursor: hand;
+}
+.dialogo-pago .button:default {
+    -fx-background-color: #8125d5;
+}
+.dialogo-pago .button:focused {
+    -fx-border-color: #d3b3ff;
+    -fx-border-radius: 5;
+}

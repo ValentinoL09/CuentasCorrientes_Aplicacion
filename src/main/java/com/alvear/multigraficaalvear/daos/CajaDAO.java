@@ -6,127 +6,62 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 
 public class CajaDAO {
+    public record Resumen(double ventas, double pendiente, double cobrado) {}
 
-    private static CajaDAO instance;
     private final Connection connection;
 
-    private CajaDAO() {
-        this.connection = DatabaseConnection.getInstance().getConnection();
+    public CajaDAO() {
+        this(DatabaseConnection.getInstance().getConnection());
     }
 
-    public static CajaDAO getInstance() {
-        if (instance == null) {
-            instance = new CajaDAO();
+    CajaDAO(Connection connection) {
+        this.connection = connection;
+    }
+
+    public Resumen calcular(LocalDate inicio, LocalDate fin) throws SQLException {
+        if (inicio == null || fin == null || inicio.isAfter(fin) || fin.isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("Elija un período válido hasta hoy.");
         }
-        return instance;
-    }
-
-    // --- MÉTODOS PARA EL DÍA ---
-    public double obtenerVentasContadoDelDia(String fecha) {
-        String sql = "SELECT SUM(monto_recibido) FROM ventas WHERE fecha = ?";
+        // El historial incluye la entrega inicial. En ventas antiguas sin ese registro,
+        // la diferencia entre el recibido y los movimientos corresponde a la entrega.
+        // Un único SELECT evita combinar estados distintos durante un cobro concurrente.
+        String sql = """
+                WITH ventas_periodo AS (
+                    SELECT v.id, ROUND(v.monto_total * 100) AS total,
+                           ROUND(COALESCE(v.monto_recibido, 0) * 100) AS recibido,
+                           COALESCE(SUM(ROUND(p.monto_pagado * 100)), 0) AS registrado,
+                           SUM(CASE WHEN p.fecha > ? THEN ROUND(p.monto_pagado * 100) ELSE 0 END) AS posterior
+                    FROM ventas v LEFT JOIN pagos_cuenta_corriente p ON p.venta_id = v.id
+                    WHERE v.fecha BETWEEN ? AND ?
+                    GROUP BY v.id
+                )
+                SELECT MIN(CASE WHEN registrado > recibido THEN id END) AS inconsistente,
+                       COALESCE(SUM(total), 0) AS ventas,
+                       COALESCE(SUM(total - recibido + posterior), 0) AS pendiente,
+                       COALESCE(SUM(recibido - registrado), 0) + (
+                           SELECT COALESCE(SUM(ROUND(monto_pagado * 100)), 0)
+                           FROM pagos_cuenta_corriente WHERE fecha BETWEEN ? AND ?
+                       ) AS cobrado
+                FROM ventas_periodo
+                """;
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setString(1, fecha);
+            stmt.setString(1, fin.toString());
+            stmt.setString(2, inicio.toString());
+            stmt.setString(3, fin.toString());
+            stmt.setString(4, inicio.toString());
+            stmt.setString(5, fin.toString());
             try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    double resultado = rs.getDouble(1);
-                    return rs.wasNull() ? 0.0 : resultado;
+                if (!rs.next()) throw new SQLException("No se obtuvo el cierre de caja.");
+                if (rs.getObject("inconsistente") != null) {
+                    throw new SQLException("Los pagos de la venta Nº " + rs.getInt("inconsistente")
+                            + " superan su total cobrado. Revise el historial.");
                 }
+                return new Resumen(rs.getDouble("ventas") / 100, rs.getDouble("pendiente") / 100,
+                        rs.getDouble("cobrado") / 100);
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
         }
-        return 0.0;
-    }
-
-    public double obtenerPagosCuentasCorrientesDelDia(String fecha) {
-        String sql = "SELECT SUM(monto_pagado) FROM pagos_cuenta_corriente WHERE fecha = ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setString(1, fecha);
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    double resultado = rs.getDouble(1);
-                    return rs.wasNull() ? 0.0 : resultado;
-                }
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return 0.0;
-    }
-
-    // --- MÉTODOS PARA RANGOS DE FECHAS (Cierre de Caja) ---
-    
-    // 1. VENTAS TOTALES: Suma el valor total de los trabajos
-    public double obtenerTotalFacturadoPorRango(String fechaInicio, String fechaFin) {
-        String sql = "SELECT SUM(monto_total) FROM ventas WHERE fecha BETWEEN ? AND ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setString(1, fechaInicio);
-            stmt.setString(2, fechaFin);
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    double resultado = rs.getDouble(1);
-                    return rs.wasNull() ? 0.0 : resultado;
-                }
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return 0.0;
-    }
-
-    // 2. TOTAL A COBRAR: Calcula la deuda exacta (Total del trabajo - Todo lo que ya se pagó)
-    public double obtenerTotalACobrarPorRango(String fechaInicio, String fechaFin) {
-        String sql = "SELECT SUM(monto_total - monto_recibido) FROM ventas WHERE fecha BETWEEN ? AND ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setString(1, fechaInicio);
-            stmt.setString(2, fechaFin);
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    double resultado = rs.getDouble(1);
-                    return rs.wasNull() ? 0.0 : resultado;
-                }
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return 0.0;
-    }
-
-    // 3. PAGOS INICIALES: Calcula cuánta plata dejaron los clientes EN EL MOMENTO de la venta (Restando lo que pagaron después)
-    public double obtenerPagosInicialesPorRango(String fechaInicio, String fechaFin) {
-        String sql = "SELECT SUM(monto_recibido - COALESCE((SELECT SUM(monto_pagado) FROM pagos_cuenta_corriente WHERE venta_id = ventas.id), 0)) FROM ventas WHERE fecha BETWEEN ? AND ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setString(1, fechaInicio);
-            stmt.setString(2, fechaFin);
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    double resultado = rs.getDouble(1);
-                    return rs.wasNull() ? 0.0 : resultado;
-                }
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return 0.0;
-    }
-
-    // 4. COBROS DE CUENTAS CORRIENTES: Pagos de deudas en el rango de fechas
-    public double obtenerPagosCuentasCorrientesPorRango(String fechaInicio, String fechaFin) {
-        String sql = "SELECT SUM(monto_pagado) FROM pagos_cuenta_corriente WHERE fecha BETWEEN ? AND ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setString(1, fechaInicio);
-            stmt.setString(2, fechaFin);
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    double resultado = rs.getDouble(1);
-                    return rs.wasNull() ? 0.0 : resultado;
-                }
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return 0.0;
     }
 }

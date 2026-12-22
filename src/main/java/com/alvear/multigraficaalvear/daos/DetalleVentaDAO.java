@@ -15,28 +15,29 @@ public class DetalleVentaDAO {
     private final Connection connection;
 
     public DetalleVentaDAO() {
-        this.connection = DatabaseConnection.getInstance().getConnection();
+        this(DatabaseConnection.getInstance().getConnection());
     }
 
-    public void insertar(DetalleVenta detalle) {
+    DetalleVentaDAO(Connection connection) {
+        this.connection = connection;
+    }
+
+    void insertar(int ventaId, DetalleVenta detalle) throws SQLException {
         String sql = "INSERT INTO detalle_ventas (venta_id, servicio_id, cantidad, precio_unitario) VALUES (?, ?, ?, ?)";
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setInt(1, detalle.getVentaId());
+            stmt.setInt(1, ventaId);
             stmt.setInt(2, detalle.getServicioId());
             stmt.setInt(3, detalle.getCantidad());
             stmt.setDouble(4, detalle.getPrecioUnitario());
-            stmt.executeUpdate();
-        } catch (SQLException e) {
-            e.printStackTrace();
+            if (stmt.executeUpdate() != 1) throw new SQLException("No se pudo guardar el artículo.");
         }
     }
 
     public List<DetalleVenta> listarPorVenta(int ventaId) {
         List<DetalleVenta> detalles = new ArrayList<>();
-        // ACÁ ESTÁ LA MAGIA: Hacemos un INNER JOIN para "robarle" el nombre a la tabla servicios
-        String sql = "SELECT d.id, d.venta_id, d.servicio_id, d.cantidad, d.precio_unitario, s.nombre AS nombre_servicio " +
+        String sql = "SELECT d.id, d.venta_id, d.servicio_id, d.cantidad, d.precio_unitario, COALESCE(s.nombre, 'Servicio eliminado #' || d.servicio_id) AS nombre_servicio " +
                      "FROM detalle_ventas d " +
-                     "INNER JOIN servicios s ON d.servicio_id = s.id " +
+                     "LEFT JOIN servicios s ON d.servicio_id = s.id " +
                      "WHERE d.venta_id = ?";
                      
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {

@@ -1,0 +1,7 @@
+/target/
+/dependency-reduced-pom.xml
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+/Reporte_Caja_*.pdf
