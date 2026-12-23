@@ -1,0 +1,185 @@
+.ventas, .ventas > .viewport {
+    -fx-padding: 0; -fx-background-insets: 0; -fx-background-color: #f6f5fa;
+}
+.ventas, .lista-venta, .dialogo-venta {
+    -fx-font-family: "Inter"; -fx-font-size: 14px; -fx-text-base-color: #251e37;
+    -fx-text-background-color: #251e37; -fx-accent: #6435c6; -fx-focus-color: #8e63d6;
+    -fx-faint-focus-color: transparent;
+}
+.contenido { -fx-padding: 20 30 25; -fx-spacing: 19; }
+.secciones { -fx-spacing: 18; }
+.ventas .label, .lista-venta .label, .dialogo-venta .label { -fx-text-fill: #251e37; }
+.titulo { -fx-font-weight: bold; -fx-font-size: 29; }
+.icono-titulo { -fx-padding: 8; -fx-background-color: #efe8ff; -fx-background-radius: 12; }
+.subtitulo { -fx-font-size: 18; -fx-font-weight: bold; }
+.ventas .boton-icono, .ventas .button, .dialogo-venta .button {
+    -fx-cursor: hand; -fx-font-weight: bold; -fx-padding: 0;
+    -fx-background-insets: 0; -fx-background-color: transparent;
+    -fx-background-radius: 9; -fx-border-radius: 9; -fx-graphic-text-gap: 9;
+}
+.trazo { -fx-fill: transparent; -fx-stroke: #786e8c; -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round; -fx-stroke-width: 1.55; }
+.pestanas { -fx-padding: 4; -fx-background-color: #ebe8f3; -fx-border-color:#e1ddec;
+    -fx-background-radius:12; -fx-border-radius:12; }
+.ventas .pestanas .button {
+    -fx-font-size:13; -fx-text-fill:#655f78; -fx-padding: 0 16;
+    -fx-min-height:34; -fx-pref-height:34; -fx-max-height:34;
+}
+.ventas .pestanas .button:activa {
+    -fx-background-color:white; -fx-text-fill:#5a28b4;
+    -fx-effect:dropshadow(gaussian,rgba(45,22,87,.12),4,0,0,1);
+}
+.ventas .button:focused, .dialogo-venta .button:focused {
+    -fx-effect:dropshadow(gaussian,rgba(103,56,200,.58),7,.23,0,0);
+}
+.ventas .button:hover, .ventas .enlace:hover, .ventas .pestanas .button:hover {
+    -fx-background-color:#f0e9ff; -fx-text-fill:#6435c6;
+}
+.ventas .pestanas .button:activa .trazo, .agregar .trazo, .cantidad .trazo, .button:hover .trazo {
+    -fx-stroke:#6435c6;
+}
+.bloque {
+    -fx-background-color:white; -fx-background-radius:16; -fx-border-color:#e2deec;
+    -fx-border-radius:16; -fx-effect:dropshadow(gaussian,rgba(39,18,73,.08),7,0,0,3);
+}
+.carga, .acciones { -fx-spacing:14; -fx-padding:22; }
+.acciones { -fx-padding:17 22 21; }
+.campo { -fx-spacing:7; }
+.ventas .campo .label { -fx-text-fill:#3e354f; -fx-font-weight:bold; -fx-font-size:13; }
+.ventas .campo > .label, .ventas .campo > HBox > .label { -fx-min-height:18; -fx-alignment:center-left; }
+.ventas .control, .ventas .entrada, .ventas .buscador, .ventas .selector-fecha,
+.ventas .accion-venta, .dialogo-venta .accion-venta, .dialogo-venta .entrada {
+    -fx-background-color:white; -fx-background-insets:0; -fx-background-radius:10;
+    -fx-border-color:#d7d2e4; -fx-border-radius:10; -fx-border-width:1;
+    -fx-min-height:44; -fx-pref-height:44; -fx-max-height:44;
+    -fx-padding:0 12; -fx-font-size:14; -fx-text-fill:#302741;
+}
+.ventas .buscador { -fx-padding:0 5 0 12; }
+.ventas .buscador > HBox { -fx-alignment:center-left; }
+.ventas .buscador .trazo { -fx-stroke:#817790; }
+.control .text-field, .buscador .text-field, .selector-fecha > .text-field {
+    -fx-background-insets:0; -fx-background-color:transparent; -fx-padding:0;
+    -fx-text-fill:#251e37; -fx-font-size:14; -fx-highlight-fill:#dac9ff; -fx-highlight-text-fill:#251e37;
+}
+.ventas .text-field { -fx-prompt-text-fill:#827b94; }
+.ventas .enlace { -fx-text-fill:#6435c6; -fx-font-size:12.5; -fx-min-height:18; -fx-max-height:18; }
+.ventas .control .text-field { -fx-font-weight:bold; }
+.ventas .control .label { -fx-text-fill:#817790; -fx-font-size:14; }
+.ventas .cantidad { -fx-padding:0 4; -fx-spacing:2; }
+.ventas .moneda { -fx-spacing:6; }
+.ventas .selector-fecha { -fx-cursor:hand; -fx-padding:0 4 0 12; }
+.selector-fecha > .arrow-button { -fx-cursor:hand; -fx-background-color:transparent; -fx-padding:7; }
+.selector-fecha > .arrow-button > .arrow { -fx-background-color:#6435c6; -fx-padding:8; }
+.ventas .boton-icono, .ventas .cantidad .button { -fx-min-width:30; -fx-pref-width:30; -fx-min-height:30; -fx-pref-height:30;
+    -fx-content-display:graphic-only; -fx-graphic-text-gap:0; -fx-alignment:center; }
+.ventas .accion-venta, .dialogo-venta .accion-venta {  -fx-padding:0 17; }
+.ventas .agregar { -fx-background-color:#f0e9ff; -fx-text-fill:#5b28b2; -fx-border-color:#dfd0ff; }
+.ventas .agregar:hover { -fx-background-color:#e4d7ff; }
+.ventas .confirmar, .dialogo-venta .confirmar {
+    -fx-text-fill:white; -fx-background-color:#6435c6; -fx-border-color:#6435c6;
+}
+.ventas .confirmar .trazo, .ventas .confirmar:hover .trazo { -fx-stroke:white; -fx-stroke-width:1.8; }
+.ventas .confirmar:hover, .dialogo-venta .confirmar:hover { -fx-background-color:#4f21a5; -fx-text-fill:white; }
+.ventas .limpiar:hover, .dialogo-venta .limpiar:hover { -fx-background-color:#f5f1ff; -fx-border-color:#ae94e2; }
+.ventas .accion-venta:disabled { -fx-opacity:.55; }
+.ventas .entrada:focused, .dialogo-venta .entrada:focused, .ventas .control:activo,
+.ventas .selector-fecha:focused, .ventas .buscador:activo, .ventas .buscador:showing {
+    -fx-border-color:#8655d8; -fx-effect:dropshadow(gaussian,rgba(115,64,207,.17),6,.1,0,0);
+}
+.ventas .control:error { -fx-border-color:#cd475e; }
+.ventas .aviso, .dialogo-venta .aviso { -fx-text-fill:#a2183c; -fx-padding:0 20 10; -fx-font-size:13; }
+.subcabecera { -fx-padding:17 22 15; }
+.ventas .contador { -fx-font-size:12; -fx-text-fill:#6435c6; -fx-background-color:#f0eaff;
+    -fx-background-radius:8; -fx-padding:4 9; -fx-font-weight:bold; }
+.ventas .tabla { -fx-padding:0; }
+.ventas .table-view {
+    -fx-background-color:transparent; -fx-background-insets:0; -fx-padding:0 0 6;
+    -fx-table-cell-border-color:transparent;
+}
+.ventas .table-view .column-header-background {
+    -fx-background-color:#faf9fd; -fx-border-color:#eeebf4; -fx-border-width:1 0;
+}
+.ventas .table-view .column-header, .ventas .table-view .filler {
+    -fx-background-color:transparent; -fx-border-width:0; -fx-size:35; -fx-padding:0;
+}
+.ventas .column-header .label { -fx-font-size:12.5; -fx-font-weight:bold; -fx-text-fill:#655f78; }
+.ventas .table-row-cell { -fx-background-color:white; -fx-background-insets:0; -fx-border-width:0 0 1;
+    -fx-border-color:#eeebf4; -fx-cell-size:49; -fx-padding:0; }
+.ventas .table-row-cell:empty { -fx-background-color:transparent; -fx-border-color:transparent; }
+.ventas .table-row-cell:filled:hover { -fx-background-color:#faf8ff; }
+.ventas #tblHistorial .table-row-cell:filled:selected { -fx-background-color:#f2ecff;
+    -fx-border-color:transparent transparent #eeebf4 #6435c6; -fx-border-width:0 0 1 3; }
+.ventas .table-cell { -fx-padding:0 6; -fx-border-width:0; -fx-background-color:transparent; -fx-graphic-text-gap:0; }
+.ventas .column-header .label { -fx-padding:0 6; }
+.ventas .table-cell.izquierda, .ventas .column-header.izquierda .label { -fx-alignment:center-left; -fx-padding:0 6 0 19; }
+.ventas .table-cell.centro, .ventas .column-header.centro .label { -fx-alignment:center; }
+.ventas .table-cell.derecha, .ventas .column-header.derecha .label { -fx-alignment:center-right; }
+.ventas .negrita, .dialogo-venta .negrita, .lista-venta .negrita { -fx-font-weight:bold; }
+.ventas .secundario, .lista-venta .secundario { -fx-font-size:12.5; -fx-text-fill:#655f78; }
+.ventas .quitar-item:hover { -fx-background-color:#fff0f2; }
+.quitar-item:hover .trazo { -fx-stroke:#bd2040; }
+.ventas .franja { -fx-background-color:#32194f; -fx-background-radius:15 15 0 0; -fx-padding:14 22; }
+.ventas .franja .label { -fx-text-fill:white; -fx-font-weight:bold; }
+.ventas .franja .total { -fx-font-size:26; }
+.ventas .franja .saldo { -fx-font-size:20; }
+.ventas .franja .leyenda-total { -fx-font-size:13; }
+.ventas .franja .leyenda-saldo { -fx-font-weight:normal; -fx-font-size:14; }
+.ventas .label.insignia { -fx-padding:5 9; -fx-font-size:12; -fx-font-weight:bold;
+    -fx-background-radius:7;  }
+.ventas .label.insignia.parcial { -fx-background-color:#ffefd9; -fx-text-fill:#8a450d; }
+.ventas .label.insignia.saldada { -fx-background-color:#def4eb; -fx-text-fill:#12654b; }
+.ventas .label.insignia.sin-pagos { -fx-background-color:#eee8ff; -fx-text-fill:#6234a9; }
+.ventas .label.insignia.invalido { -fx-background-color:#feebef; -fx-text-fill:#b03656; }
+.ventas .ficha { -fx-padding:18; }
+.ventas .resaltado, .dialogo-venta .resaltado { -fx-font-weight:bold; -fx-text-fill:#602db7; }
+.ventas .text-area, .ventas .text-area .content { -fx-background-color:#faf9fd; -fx-background-radius:9; }
+.ventas .text-area { -fx-font-size:13; -fx-text-fill:#544966; }
+.ventas .text-area .content { -fx-padding:10; }
+.ventas #tblDetalleHistorial .izquierda, .ventas #tblDetalleHistorial .column-header.izquierda .label { -fx-padding:0 5; }
+.dialogo-venta { -fx-background-color:white; -fx-padding:18; }
+.dialogo-venta > .content { -fx-padding:15; }
+.lista-venta { -fx-background-color:white; -fx-background-radius:12; -fx-border-color:#d8ccea;
+    -fx-border-radius:12; -fx-padding:6; }
+.titulos-lista { -fx-padding:5 10 10; }
+.titulos-lista .label { -fx-font-size:11.5; -fx-text-fill:#655f78; -fx-font-weight:bold; }
+.lista-venta .list-view, .lista-venta .list-cell { -fx-padding:0; -fx-background-color:transparent; }
+.lista-venta .list-cell:filled { -fx-padding:5 11; -fx-cursor:hand; -fx-background-radius:9; }
+.lista-venta .list-cell:filled:hover { -fx-background-color:#f8f5ff; }
+.lista-venta .list-cell:filled:selected { -fx-background-color:#f0e9ff; }
+.lista-venta .precio-lista { -fx-font-size:13;  -fx-font-weight:bold; }
+.lista-venta .verde { -fx-text-fill:#19705a; }
+.lista-venta .naranja { -fx-text-fill:#98500d; }
+.iniciales,.dibujo { -fx-min-width:35; -fx-max-width:35; -fx-min-height:35; -fx-max-height:35;
+    -fx-alignment:center; -fx-background-radius:10; }
+.lista-venta .iniciales, .ventas .campo .buscador .iniciales { -fx-background-radius:25; -fx-text-fill:-tinta;
+    -fx-font-size:12; -fx-font-weight:bold; -fx-alignment:center; }
+.ventas .campo .buscador .iniciales,.ventas .buscador .dibujo { -fx-min-width:27; -fx-max-width:27; -fx-min-height:27;
+    -fx-max-height:27; -fx-font-size:10.5; }
+.dibujo .trazo { -fx-stroke:-tinta; }
+.tono0 { -fx-background-color:#efe8ff; -tinta:#6a35bf; }
+.tono1 { -fx-background-color:#e4f5f1; -tinta:#107466; }
+.tono2 { -fx-background-color:#fff0df; -tinta:#ab5917; }
+.tono3 { -fx-background-color:#e8eeff; -tinta:#375da6; }
+.tono4 { -fx-background-color:#fae9f4; -tinta:#ab367f; }
+.tono5 { -fx-background-color:#eaeafc; -tinta:#5553b3; }
+.ventas:compacta .contenido { -fx-padding:12 26 14; -fx-spacing:12; }
+.ventas:compacta .secciones { -fx-spacing:12; }
+.ventas:compacta .carga, .ventas:compacta .acciones { -fx-padding:12 17; }
+.ventas:compacta .franja { -fx-padding:9 17; }
+.ventas:compacta .subcabecera { -fx-padding:11 17; }
+.ventas:compacta .titulo { -fx-font-size:26; }
+.ventas:compacta .control, .ventas:compacta .entrada, .ventas:compacta .buscador,
+.ventas:compacta .selector-fecha, .ventas:compacta .accion-venta {
+    -fx-min-height:40; -fx-pref-height:40; -fx-max-height:40;
+}
+.ventas:angosta .contenido { -fx-padding:12 15 15; }
+.ventas:angosta .carga,.ventas:angosta .acciones { -fx-spacing:9; -fx-padding:12; }
+.ventas:angosta .accion-venta { -fx-padding:0 10; -fx-font-size:13; }
+.ventas:angosta .ficha { -fx-padding:12; -fx-font-size:13; }
+.ventas:angosta .table-view { -fx-font-size:12; }
+.ventas:angosta .table-cell, .ventas:angosta .column-header .label { -fx-padding:0 3; }
+.ventas:angosta .table-cell.izquierda,.ventas:angosta .column-header.izquierda .label { -fx-padding:0 3 0 9; }
+.ventas:angosta .label.insignia { -fx-font-size:11; -fx-padding:5 6; }
+.ventas:angosta .buscador .text-field { -fx-font-size:13; }
+.ventas:angosta .pestanas .button { -fx-padding:0 10; }
+

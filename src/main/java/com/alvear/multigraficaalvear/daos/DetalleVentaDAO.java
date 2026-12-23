@@ -33,7 +33,7 @@ public class DetalleVentaDAO {
         }
     }
 
-    public List<DetalleVenta> listarPorVenta(int ventaId) {
+    public List<DetalleVenta> listarPorVenta(int ventaId) throws SQLException {
         List<DetalleVenta> detalles = new ArrayList<>();
         String sql = "SELECT d.id, d.venta_id, d.servicio_id, d.cantidad, d.precio_unitario, COALESCE(s.nombre, 'Servicio eliminado #' || d.servicio_id) AS nombre_servicio " +
                      "FROM detalle_ventas d " +
@@ -54,8 +54,6 @@ public class DetalleVentaDAO {
                     detalles.add(detalle);
                 }
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
         }
         return detalles;
     }

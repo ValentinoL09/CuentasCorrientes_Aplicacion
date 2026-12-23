@@ -2,6 +2,8 @@ package com.alvear.multigraficaalvear.daos;
 
 import com.alvear.multigraficaalvear.config.DatabaseInitializer;
 import com.alvear.multigraficaalvear.models.Pago;
+import com.alvear.multigraficaalvear.models.Venta;
+import com.alvear.multigraficaalvear.models.DetalleVenta;
 import com.alvear.multigraficaalvear.models.ResumenInicio;
 import org.junit.jupiter.api.*;
 
@@ -71,6 +73,35 @@ class ResumenInicioTest {
         assertEquals(6, resumen.cantidadClientes());
         assertEquals(List.of(4, 5, 2, 6), resumen.deudas().stream().map(ResumenInicio.Deuda::clienteId).toList());
         assertEquals(List.of(1, 4, 3, 2, 5), resumen.ultimas().stream().map(ResumenInicio.Reciente::id).toList());
+    }
+
+    @Test
+    void selectorIncluyeTodosLosClientesConDeudaSinMezclarNombres() throws SQLException {
+        ejecutar("""
+            INSERT INTO ventas(cliente_id, monto_total, monto_recibido, fecha) VALUES
+                (1, 10.25, 9.99, '2026-12-01'), (1, 0.30, 0.20, '2026-12-01'),
+                (2, 40, 10, '2026-12-01'), (3, 5, 0, '2026-12-01'),
+                (4, 10, 0, '2026-12-02'), (5, 20, 0, '2026-12-01'),
+                (6, 20, 20, '2026-12-01')
+            """);
+        assertEquals(java.util.Map.of(1,36L,2,3000L,3,500L,4,1000L,5,2000L), ventas.saldosPorCliente());
+        assertEquals(ventas.resumenInicio().pendiente(),
+            ventas.saldosPorCliente().values().stream().mapToLong(Long::longValue).sum());
+    }
+
+    @Test
+    void anticipoYDosRenglonesSeGuardanUnaVezConSusCentavos() throws SQLException {
+        ejecutar("INSERT INTO servicios(nombre,precio_sugerido) VALUES ('Etiquetas', 100),('Lonas',50)");
+        var articulos=List.of(
+            new DetalleVenta(0,1,3,12.15),
+            new DetalleVenta(0,2,1,50.25));
+        ventas.registrar(new Venta(
+            1,"Venta de 2 items",86.70,40.15,LocalDate.of(2025,1,2),"PVC y MDF"),articulos);
+        var venta = ventas.obtenerTodas().get(0);
+        assertEquals("PVC y MDF", venta.getDetalle());
+        assertEquals(4655L, ventas.saldosPorCliente().get(1));
+        assertEquals(2, new DetalleVentaDAO(db).listarPorVenta(venta.getId()).size());
+        assertEquals(1, new PagoDAO(db).obtenerPorVenta(venta.getId()).size());
     }
 
     @Test

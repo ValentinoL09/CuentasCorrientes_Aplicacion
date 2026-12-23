@@ -16,6 +16,8 @@ import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 
 public class VentaDAO {
     private final Connection connection;
@@ -83,6 +85,19 @@ public class VentaDAO {
                 throw new SQLException("No se obtuvo el número de venta.");
             }
         }
+    }
+
+    /** Saldos de todo el catálogo, sin limitar a los cuatro clientes del menú. */
+    public Map<Integer, Long> saldosPorCliente() throws SQLException {
+        Map<Integer, Long> saldos = new HashMap<>();
+        String sql = "SELECT cliente_id, monto_total, monto_recibido FROM ventas WHERE monto_total > COALESCE(monto_recibido,0)";
+        try (PreparedStatement stmt = connection.prepareStatement(sql); ResultSet rs = stmt.executeQuery()) {
+            while (rs.next()) {
+                long saldo = Importes.centavos(rs.getDouble(2)) - Importes.centavos(rs.getDouble(3));
+                if (saldo > 0) saldos.merge(rs.getInt(1), saldo, Math::addExact);
+            }
+        }
+        return saldos;
     }
 
     public ResumenInicio resumenInicio() throws SQLException {
