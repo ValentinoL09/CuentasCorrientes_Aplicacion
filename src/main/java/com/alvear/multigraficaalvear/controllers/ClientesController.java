@@ -15,7 +15,7 @@ import javafx.scene.control.*;
 import java.net.URL;
 import java.util.ResourceBundle;
 
-public class ClientesController implements Initializable {
+public class ClientesController implements Initializable, Formulario {
 
     // --- CAMPOS DE TEXTO Y CONTROLES ---
     @FXML private TextField txtNombreEmpresa;
@@ -354,5 +354,18 @@ public class ClientesController implements Initializable {
         public String toString() {
             return descripcion;
         }
+    }
+
+    @Override
+    public boolean hayCambios() {
+        Cliente elegido = tblClientes.getSelectionModel().getSelectedItem();
+        Cliente c = elegido == null ? new Cliente() : elegido;
+        return distinto(txtNombreEmpresa, c.getNombreEmpresa()) || distinto(txtEncargado, c.getEncargado())
+                || distinto(txtTelefono, c.getTelefono()) || distinto(txtTelefonoAlternativo, c.getTelefonoAlternativo())
+                || distinto(txtCuit, c.getCuit()) || distinto(txtCorreo, c.getCorreo());
+    }
+
+    private static boolean distinto(TextField campo, String valor) {
+        return !java.util.Objects.toString(campo.getText(), "").equals(java.util.Objects.toString(valor, ""));
     }
 }

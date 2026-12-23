@@ -5,6 +5,7 @@ import com.alvear.multigraficaalvear.config.Transaccion;
 import com.alvear.multigraficaalvear.models.DetalleVenta;
 import com.alvear.multigraficaalvear.models.Pago;
 import com.alvear.multigraficaalvear.models.Venta;
+import com.alvear.multigraficaalvear.models.ResumenInicio;
 import com.alvear.multigraficaalvear.utils.Importes;
 
 import java.sql.Connection;
@@ -82,6 +83,28 @@ public class VentaDAO {
                 throw new SQLException("No se obtuvo el número de venta.");
             }
         }
+    }
+
+    public ResumenInicio resumenInicio() throws SQLException {
+        String sql = """
+                SELECT v.id, v.cliente_id, v.fecha, v.monto_total, v.monto_recibido,
+                       CASE WHEN repetidos.nombre IS NOT NULL THEN c.nombre_empresa || ' · #' || c.id
+                            ELSE COALESCE(c.nombre_empresa, 'Cliente eliminado #' || v.cliente_id, 'Sin cliente')
+                       END AS nombre
+                FROM ventas v LEFT JOIN clientes c ON c.id = v.cliente_id
+                LEFT JOIN (SELECT nombre_empresa AS nombre FROM clientes
+                           GROUP BY nombre_empresa HAVING COUNT(*) > 1) repetidos
+                       ON c.nombre_empresa = repetidos.nombre
+                ORDER BY v.fecha DESC, v.id DESC
+                """;
+        var resumen = new ResumenInicio.Acumulador();
+        try (PreparedStatement stmt = connection.prepareStatement(sql); ResultSet rs = stmt.executeQuery()) {
+            while (rs.next()) {
+                resumen.agregar(rs.getInt("id"), rs.getInt("cliente_id"), rs.getString("nombre"),
+                        rs.getString("fecha"), rs.getDouble("monto_total"), rs.getDouble("monto_recibido"));
+            }
+        }
+        return resumen.resultado();
     }
 
     public List<Venta> obtenerTodas() throws SQLException {

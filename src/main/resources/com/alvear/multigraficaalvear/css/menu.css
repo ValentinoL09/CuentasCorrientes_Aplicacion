@@ -1,0 +1,107 @@
+/* Estilos propios del inicio. Los formularios conservan sus temas. */
+.principal, .scroll-menu, .scroll-menu > .viewport {
+    -fx-background-color: #f6f5fa;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+.cabecera, .panel-inicio { -fx-font-family: "Inter"; }
+.cabecera {
+    -fx-background-color: white;
+    -fx-padding: 9 34;
+    -fx-border-color: #e2dfec;
+    -fx-border-width: 0 0 1 0;
+}
+.marca, .titulo-menu, .seccion, .nombre-tarjeta, .importe, .total-pendiente {
+    -fx-text-fill: #251f36;
+    -fx-font-weight: bold;
+}
+.marca { -fx-font-size: 18px; }
+.alvear { -fx-text-fill: #6032b0; -fx-font-weight: bold; -fx-font-size: 10px; }
+.fecha { -fx-text-fill: #635d74; -fx-font-size: 13px; -fx-padding: 0 8; -fx-graphic-text-gap: 9; }
+.accion, .enlace-menu, .tarjeta, .fila-menu {
+    -fx-cursor: hand;
+    -fx-background-insets: 0;
+    -fx-background-color: transparent;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+.accion {
+    -fx-padding: 8 14;
+    -fx-border-width: 1;
+    -fx-background-radius: 9;
+    -fx-border-radius: 9;
+    -fx-border-color: #ded9eb;
+    -fx-text-fill: #33254a;
+    -fx-graphic-text-gap: 8;
+}
+.accion:hover, .enlace-menu:hover, .fila-menu:hover { -fx-background-color: #f2edfc; }
+.enlace-menu { -fx-text-fill: #6337b8; -fx-padding: 5 7; -fx-background-radius: 6; }
+.accion:focused, .fila-menu:focused, .enlace-menu:focused {
+    -fx-background-color: #ede6fc; -fx-underline: true;
+}
+.panel-inicio { -fx-padding: 17 32 20; }
+.titulo-menu { -fx-font-size: 29px; }
+.tarjeta, .recuadro {
+    -fx-background-color: white;
+    -fx-background-radius: 16;
+    -fx-border-color: #e0ddeb;
+    -fx-border-radius: 16;
+    -fx-effect: dropshadow(gaussian, rgba(34,19,63,0.08), 8, 0.03, 0, 3);
+}
+.tarjeta {
+    -fx-alignment: center-left;
+    -fx-content-display: graphic-only;
+    -fx-padding: 19 20;
+}
+.tarjeta:hover, .tarjeta:focused {
+    -fx-border-color: #8657d2;
+    -fx-effect: dropshadow(gaussian, rgba(96,50,175,0.24), 10, 0.06, 0, 3);
+}
+.tarjeta:pressed { -fx-translate-y: 1; }
+.glifo { -fx-background-color: #f1ebff; -fx-background-radius: 13; -fx-padding: 8; }
+.flecha { -fx-stroke: #857a97; -fx-stroke-width: 1.7; -fx-stroke-line-cap: round; -fx-fill: transparent; }
+.nombre-tarjeta { -fx-font-size: 18px; }
+.detalle-tarjeta, .cantidad-deudas, .vacio, .dato, .cliente {
+    -fx-font-weight: normal;
+    -fx-font-size: 13px;
+    -fx-text-fill: #625c73;
+}
+.principal-ventas {
+    -fx-background-color: #20082a;
+    -fx-border-color: #34144f;
+    -fx-background-image: url("../images/menu/impresora.png");
+    -fx-background-position: right 7px center;
+    -fx-background-repeat: no-repeat;
+    -fx-background-size: contain;
+}
+.principal-ventas .nombre-tarjeta { -fx-text-fill: white; }
+.principal-ventas .detalle-tarjeta { -fx-text-fill: #f0e4ff; }
+.principal-ventas .glifo { -fx-background-color: #572c88; }
+.encabezado { -fx-padding: 12 13 10 19; }
+.seccion { -fx-font-size: 17px; }
+.total-pendiente { -fx-padding: 0 18 0 19; -fx-font-size: 24px; -fx-text-fill: #5928a8; }
+.cantidad-deudas { -fx-padding: 2 15 10 19; }
+.fila-menu {
+    -fx-content-display: graphic-only;
+    -fx-alignment: center-left;
+    -fx-border-width: 1 0 0 0;
+    -fx-border-color: #efedf5;
+    -fx-padding: 0 18;
+}
+.cliente { -fx-text-fill: #322b43; }
+.importe { -fx-font-size: 13px; }
+.dato { -fx-font-size: 12px; }
+.estado { -fx-font-size: 11.5px; -fx-font-weight: bold; -fx-background-radius: 6; -fx-padding: 4 7; }
+.saldada { -fx-background-color: #e0f5ed; -fx-text-fill: #166349; }
+.parcial { -fx-background-color: #fff0db; -fx-text-fill: #874411; }
+.sin-pagos { -fx-background-color: #f0eaff; -fx-text-fill: #6135a9; }
+.vacio { -fx-padding: 20; }
+.aviso-resumen { -fx-background-color: #fff1dd; -fx-background-radius: 12; -fx-padding: 16; -fx-text-fill: #79410c; }
+.scroll-menu:compacto .panel-inicio { -fx-padding: 11 28 14; -fx-spacing: 12; }
+.scroll-menu:compacto .titulo-menu { -fx-font-size: 25px; }
+.scroll-menu:compacto .tarjeta { -fx-padding: 13 18; }
+.scroll-menu:compacto .glifo { -fx-padding: 5; }
+.scroll-menu:compacto .encabezado { -fx-padding: 8 13 6 19; }
+.scroll-menu:compacto .cantidad-deudas { -fx-padding: 0 15 6 19; }
+.scroll-menu:compacto .fila-menu { -fx-pref-height: 36; }
+.scroll-menu:compacto #listaDeudas .fila-menu { -fx-pref-height: 31; }

@@ -43,6 +43,7 @@ public class CuentasCorrientesController {
     private final VentaDAO ventaDAO = new VentaDAO();
     private final PagoDAO pagoDAO = new PagoDAO();
     private List<Venta> ventas = List.of();
+    private Integer clienteInicio;
 
     @FXML
     private void initialize() {
@@ -74,7 +75,10 @@ public class CuentasCorrientesController {
             }
         });
         tblVentas.getSelectionModel().selectedItemProperty().addListener((obs, antes, venta) -> mostrarPagos(venta));
-        txtBuscar.textProperty().addListener((obs, antes, texto) -> filtrar(null));
+        txtBuscar.textProperty().addListener((obs, antes, texto) -> {
+            clienteInicio = null;
+            filtrar(null);
+        });
         chkSaldadas.selectedProperty().addListener((obs, antes, valor) -> filtrar(seleccionada()));
         recargar(null);
     }
@@ -105,11 +109,23 @@ public class CuentasCorrientesController {
         }
     }
 
+    boolean hayPagoEnCurso() {
+        return !panelPago.isDisabled() && !txtMontoPagar.getText().isBlank();
+    }
+
+    void filtrarCliente(int id, String nombre) {
+        txtBuscar.setText(nombre);
+        clienteInicio = id;
+        filtrar(null);
+        if (tblVentas.getItems().size() == 1) tblVentas.getSelectionModel().selectFirst();
+    }
+
     private void filtrar(Venta previa) {
         String filtro = txtBuscar.getText().strip().toLowerCase(Locale.ROOT);
         var visibles = ventas.stream()
                 .filter(v -> chkSaldadas.isSelected() || v.getSaldoPendiente() > 0)
-                .filter(v -> v.getNombreCliente().toLowerCase(Locale.ROOT).contains(filtro)
+                .filter(v -> clienteInicio != null ? v.getClienteId() == clienteInicio
+                        : v.getNombreCliente().toLowerCase(Locale.ROOT).contains(filtro)
                         || Integer.toString(v.getId()).equals(filtro)).toList();
         tblVentas.getSelectionModel().clearSelection();
         tblVentas.setItems(FXCollections.observableArrayList(visibles));

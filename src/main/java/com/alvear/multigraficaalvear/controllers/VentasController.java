@@ -21,7 +21,7 @@ import com.alvear.multigraficaalvear.utils.Importes;
 import com.alvear.multigraficaalvear.daos.*;
 import com.alvear.multigraficaalvear.models.*;
 
-public class VentasController implements Initializable {
+public class VentasController implements Initializable, Formulario {
 
     // --- CONTENEDORES DE PANTALLA ---
     @FXML private VBox panelNuevaVenta;
@@ -65,6 +65,9 @@ public class VentasController implements Initializable {
     private final VentaDAO ventaDAO;
     private final DetalleVentaDAO detalleVentaDAO;
 
+    private final ObservableList<Cliente> clientes = FXCollections.observableArrayList();
+    private final ObservableList<Servicio> servicios = FXCollections.observableArrayList();
+    private boolean actualizandoCatalogos;
     private ObservableList<DetalleVenta> carrito;
     private ObservableList<Venta> listaHistorial;
 
@@ -104,7 +107,6 @@ public class VentasController implements Initializable {
 
         cargarClientes();
         cargarServicios();
-        cargarHistorial();
 
         dpFechaVenta.setEditable(false);
         dpFechaVenta.setValue(LocalDate.now());
@@ -136,7 +138,7 @@ public class VentasController implements Initializable {
 
     // --- MÉTODOS DE NAVEGACIÓN ---
     @FXML
-    private void mostrarNuevaVenta() {
+    void mostrarNuevaVenta() {
         panelNuevaVenta.setVisible(true);
         panelNuevaVenta.setManaged(true);
         panelHistorial.setVisible(false);
@@ -164,6 +166,43 @@ public class VentasController implements Initializable {
         if (!btnNavNuevaVenta.getStyleClass().contains("btn-form-secundario")) btnNavNuevaVenta.getStyleClass().add("btn-form-secundario");
     }
 
+    void abrirHistorial(Integer id) {
+        mostrarHistorial();
+        if (id != null) {
+            tblHistorial.getItems().stream().filter(v -> v.getId() == id).findFirst().ifPresent(v -> {
+                tblHistorial.getSelectionModel().select(v);
+                tblHistorial.scrollTo(v);
+            });
+        }
+    }
+
+    @Override
+    public boolean hayCambios() {
+        return !carrito.isEmpty() || cmbCliente.getValue() != null || cmbServicios.getValue() != null
+                || !cmbCliente.getEditor().getText().isBlank() || !cmbServicios.getEditor().getText().isBlank()
+                || !txtCantidad.getText().isBlank() || !txtPrecio.getText().isBlank()
+                || !txtDetalle.getText().isBlank() || !txtMontoRecibido.getText().isBlank();
+    }
+
+    // Actualizar las listas existentes evita duplicar los listeners de los buscadores.
+    void actualizarCatalogos() {
+        Cliente cliente = cmbCliente.getValue();
+        Servicio servicio = cmbServicios.getValue();
+        String precio = txtPrecio.getText();
+        actualizandoCatalogos = true;
+        try {
+            clientes.setAll(clienteDAO.obtenerTodos());
+            servicios.setAll(servicioDAO.listarTodos());
+            cmbCliente.setValue(cliente == null ? null : clientes.stream()
+                    .filter(c -> c.getId() == cliente.getId()).findFirst().orElse(null));
+            cmbServicios.setValue(servicio == null ? null : servicios.stream()
+                    .filter(s -> s.getId() == servicio.getId()).findFirst().orElse(null));
+            txtPrecio.setText(precio);
+        } finally {
+            actualizandoCatalogos = false;
+        }
+    }
+
     // --- LÓGICA DEL BUSCADOR PREDICTIVO ---
     
     // Método genérico para convertir cualquier ComboBox en un buscador inteligente
@@ -179,6 +218,10 @@ public class VentasController implements Initializable {
 
         // 2. Escuchamos cada tecla presionada
         comboBox.getEditor().textProperty().addListener((observable, oldValue, newValue) -> {
+            if (actualizandoCatalogos) {
+                datosFiltrados.setPredicate(null);
+                return;
+            }
             // Evitamos buscar si el texto coincide exactamente con un elemento seleccionado (evita bucles)
             T seleccionado = comboBox.getSelectionModel().getSelectedItem();
             if (seleccionado != null) {
@@ -196,6 +239,7 @@ public class VentasController implements Initializable {
 
             // Mostramos u ocultamos la lista dinámicamente
             Platform.runLater(() -> {
+                if (comboBox.getScene() == null || !comboBox.isFocused()) return;
                 if (newValue != null && !newValue.isEmpty() && !datosFiltrados.isEmpty()) {
                     comboBox.show();
                 } else {
@@ -209,7 +253,7 @@ public class VentasController implements Initializable {
 
     // --- MÉTODOS DE DATOS ---
     private void cargarClientes() {
-        ObservableList<Cliente> listaOriginal = FXCollections.observableArrayList(clienteDAO.obtenerTodos());
+        clientes.setAll(clienteDAO.obtenerTodos());
 
         // El Converter traduce el objeto Cliente a Texto para mostrarlo, y de Texto a Cliente al seleccionarlo
         cmbCliente.setConverter(new javafx.util.StringConverter<Cliente>() {
@@ -219,20 +263,22 @@ public class VentasController implements Initializable {
             }
             @Override
             public Cliente fromString(String string) {
-                return listaOriginal.stream()
+                Cliente actual = cmbCliente.getValue();
+                if (actual != null && actual.getNombreEmpresa().equals(string)) return actual;
+                return clientes.stream()
                         .filter(c -> c.getNombreEmpresa().equals(string))
                         .findFirst().orElse(null);
             }
         });
 
         // Aplicamos el buscador filtrando solo por nombre de empresa
-        configurarBuscadorComboBox(cmbCliente, listaOriginal, (cliente, texto) -> 
+        configurarBuscadorComboBox(cmbCliente, clientes, (cliente, texto) ->
             cliente.getNombreEmpresa() != null && cliente.getNombreEmpresa().toLowerCase().contains(texto)
         );
     }
 
     private void cargarServicios() {
-        ObservableList<Servicio> listaOriginal = FXCollections.observableArrayList(servicioDAO.listarTodos());
+        servicios.setAll(servicioDAO.listarTodos());
 
         // Cómo se ven los items dentro de la lista
         cmbServicios.setCellFactory(param -> new ListCell<Servicio>() {
@@ -255,14 +301,16 @@ public class VentasController implements Initializable {
             }
             @Override
             public Servicio fromString(String string) {
-                return listaOriginal.stream()
+                Servicio actual = cmbServicios.getValue();
+                if (actual != null && toString(actual).equals(string)) return actual;
+                return servicios.stream()
                         .filter(s -> (s.getNombre() + " (" + s.getCategoria() + ")").equals(string))
                         .findFirst().orElse(null);
             }
         });
 
         // Aplicamos el buscador filtrando por NOMBRE o CATEGORÍA
-        configurarBuscadorComboBox(cmbServicios, listaOriginal, (servicio, texto) -> {
+        configurarBuscadorComboBox(cmbServicios, servicios, (servicio, texto) -> {
             boolean coincideNombre = servicio.getNombre() != null && servicio.getNombre().toLowerCase().contains(texto);
             boolean coincideCategoria = servicio.getCategoria() != null && servicio.getCategoria().toLowerCase().contains(texto);
             return coincideNombre || coincideCategoria;
@@ -270,6 +318,7 @@ public class VentasController implements Initializable {
 
         // Acción al seleccionar: si encuentran un servicio real, autocompletan el precio
         cmbServicios.setOnAction(e -> {
+            if (actualizandoCatalogos) return;
             Servicio s = cmbServicios.getValue();
             if (s != null) {
                 txtPrecio.setText(Importes.formato(s.getPrecioSugerido()));

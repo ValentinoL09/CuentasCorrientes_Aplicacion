@@ -17,7 +17,7 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import java.net.URL;
 import java.util.ResourceBundle;
 
-public class ServiciosController implements Initializable {
+public class ServiciosController implements Initializable, Formulario {
 
     @FXML private TextField txtNombre;
     @FXML private TextField txtCategoria;
@@ -323,5 +323,15 @@ public class ServiciosController implements Initializable {
         public String toString() {
             return descripcion;
         }
+    }
+
+    @Override
+    public boolean hayCambios() {
+        Servicio s = tblServicios.getSelectionModel().getSelectedItem();
+        if (s == null) return !txtNombre.getText().isBlank() || !txtCategoria.getText().isBlank()
+                || !txtPrecioSugerido.getText().isBlank();
+        return !txtNombre.getText().equals(s.getNombre())
+                || !txtCategoria.getText().equals(java.util.Objects.toString(s.getCategoria(), ""))
+                || !txtPrecioSugerido.getText().equals(Importes.formato(s.getPrecioSugerido()));
     }
 }
