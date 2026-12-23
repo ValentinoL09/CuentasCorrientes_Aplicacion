@@ -1,5 +1,6 @@
 package com.alvear.multigraficaalvear.controllers;
 
+import com.alvear.multigraficaalvear.actualizacion.Actualizador;
 import com.alvear.multigraficaalvear.daos.VentaDAO;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
@@ -32,6 +33,15 @@ public class MainDashboardController {
             "EEEE d 'de' MMMM 'de' yyyy", Locale.forLanguageTag("es-AR"));
 
     @FXML private BorderPane marco;
+    @FXML private Button btnActualizaciones;
+    private PanelActualizaciones panel;
+
+    public void configurarActualizaciones(Actualizador servicio) {
+        panel = new PanelActualizaciones(marco, btnActualizaciones, servicio, this::cambiosPendientes);
+    }
+
+    public void iniciarActualizaciones() { panel.iniciar(); }
+    public boolean resumenDisponible() { return resumen.isVisible(); }
     @FXML private ScrollPane inicio;
     @FXML private Button btnInicio, btnSalir, btnVentas, btnCuentas, btnCaja, btnServicios, btnClientes, btnRespaldo;
     @FXML private Label lblFecha, lblPendiente, lblCantidad, avisoResumen;
@@ -48,6 +58,8 @@ public class MainDashboardController {
         var compacto = PseudoClass.getPseudoClass("compacto");
         inicio.heightProperty().addListener((obs, anterior, alto) ->
                 inicio.pseudoClassStateChanged(compacto, alto.doubleValue() < 652));
+        btnActualizaciones.visibleProperty().bind(btnInicio.visibleProperty().not());
+        btnActualizaciones.managedProperty().bind(btnActualizaciones.visibleProperty());
         btnInicio.managedProperty().bind(btnInicio.visibleProperty());
         btnInicio.setGraphic(icono("inicio", 18));
         btnSalir.setGraphic(icono("salir", 18));
@@ -87,7 +99,7 @@ public class MainDashboardController {
         } catch (SQLException | RuntimeException e) {
             e.printStackTrace();
             resumen.setVisible(false);
-            avisoResumen.setText("No se pudieron consultar las deudas y ventas. Revisá la base de datos y pulsá Actualizar.");
+            avisoResumen.setText("No se pudieron consultar las deudas y ventas. Revisá la base de datos y pulsá Actualizar resumen.");
             avisoResumen.setVisible(true);
         }
     }
@@ -155,12 +167,18 @@ public class MainDashboardController {
         return alerta.showAndWait().orElse(cancelar) == descartar;
     }
 
-    public boolean confirmarSalida() {
+    private java.util.List<String> cambiosPendientes() {
         var pendientes = new ArrayList<String>();
         if (pagoEnCurso()) pendientes.add("Cuentas corrientes");
         borradores.forEach((nombre, vista) -> {
             if (vista.controlador() instanceof Formulario formulario && formulario.hayCambios()) pendientes.add(nombre);
         });
+        return pendientes;
+    }
+
+    public boolean confirmarSalida() {
+        if (panel != null && panel.ocupado()) return false;
+        var pendientes = cambiosPendientes();
         return pendientes.isEmpty() || confirmarDescarte(
                 "Hay cambios en " + String.join(", ", pendientes) + ". Cancelá para revisarlos.", "Salir y descartar");
     }

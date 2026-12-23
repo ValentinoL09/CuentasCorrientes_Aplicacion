@@ -5,3 +5,11 @@
 *.db-wal
 *.db-shm
 /Reporte_Caja_*.pdf
+*.p12
+*.pfx
+*.pem
+*.jks
+*.key
+/respaldos/
+/programa/
+/publicar/

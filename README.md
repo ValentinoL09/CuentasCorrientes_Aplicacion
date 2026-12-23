@@ -2,6 +2,12 @@
 
 Aplicación de escritorio en Java 17, JavaFX y SQLite para registrar servicios, clientes, ventas, pagos y cierres de caja.
 
+## Actualizaciones para Windows
+
+La instalación empaquetada incorpora un panel lateral de **Actualizaciones**. Desde el menú se puede revisar una versión nueva, posponerla o instalarla. Si hay formularios pendientes, el panel permite volver a completarlos antes de reiniciar. **Actualizar resumen** solo vuelve a consultar ventas y deudas.
+
+La demo por Internet usa datos ficticios que se crean en la PC y una publicación de prueba independiente de la versión estable. Extraé el ZIP de Windows en una carpeta nueva, abrí `Iniciar.cmd` y consultá `LEEME.txt`. La [guía de distribución](distribucion/README.md) explica cómo compilar, firmar y validar los paquetes.
+
 ## Corregir un pago
 
 1. Abrí **Cuentas corrientes**. Si la venta quedó pagada por completo, activá **Incluir ventas saldadas**.
@@ -25,7 +31,7 @@ Para ventas antiguas, una diferencia positiva entre el total recibido y el histo
 
 ## Probar y compilar
 
-Usá un JDK 17 o posterior y Maven 3.9. Desde el directorio del proyecto ejecutá las pruebas con `mvn test`. Las pruebas de integración usan bases en memoria, independientes del archivo de trabajo.
+Usá un JDK 17 o posterior y Maven 3.9. Desde el directorio del proyecto ejecutá las pruebas con `mvn test`. Las pruebas de integración usan bases en memoria o en carpetas temporales, independientes del archivo de trabajo.
 
 Para crear el ejecutable en Windows, usá `mvn clean package`. Al compilar desde otro sistema para Windows, agregá `-Djavafx.platform=win`. El archivo generado es `target/bd_MultiGraficaAlvear-1.0-SNAPSHOT.jar`.
 

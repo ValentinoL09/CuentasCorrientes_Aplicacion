@@ -1,0 +1,90 @@
+/* Panel lateral de actualización. Estilos acotados a sus propios controles. */
+.act-fondo {
+    -fx-background-color: rgba(26,16,44,.29);
+    -fx-font-family: "Inter";
+    -fx-font-size: 13px;
+}
+.act-panel {
+    -fx-background-color: white;
+    -fx-effect: dropshadow(gaussian, rgba(32,12,57,.18), 25, .05, -5, 0);
+}
+.act-acceso, .act-prim, .act-sec, .act-cerrar {
+    -fx-cursor: hand;
+    -fx-font-weight: bold;
+    -fx-background-radius: 9;
+    -fx-border-radius: 9;
+    -fx-background-insets: 0;
+    -fx-background-color: transparent;
+    -fx-text-fill: #6337b8;
+    -fx-padding: 8 14;
+    -fx-graphic-text-gap: 9;
+}
+.act-acceso {
+    -fx-font-size: 13px;
+    -fx-background-color: #f6f1ff;
+    -fx-border-color: #d5c5ed;
+}
+.act-barra { -fx-padding: 12 16 12 23; -fx-border-color: #e1ddeb; -fx-border-width: 0 0 1 0; }
+.act-titulo, .act-cambio, .act-encabezado { -fx-text-fill: #251f36; -fx-font-weight: bold; }
+.act-titulo { -fx-font-size: 18px; }
+.act-encabezado { -fx-font-size: 23px; }
+.act-cambio { -fx-font-size: 14px; }
+.act-descripcion, .act-sub { -fx-text-fill: #625c73; -fx-font-size: 13px; -fx-line-spacing: 2; }
+.act-descripcion { -fx-font-size: 14px; }
+.act-trazo {
+    -fx-fill: transparent;
+    -fx-stroke: #6337b8;
+    -fx-stroke-width: 1.8;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+.act-cerrar .act-trazo { -fx-stroke: #625c73; }
+.act-cerrar { -fx-padding: 10; }
+.act-acceso:hover, .act-cerrar:hover, .act-sec:hover { -fx-background-color: #efe7fe; }
+.act-prim:focused, .act-acceso:focused, .act-cerrar:focused, .act-sec:focused { -fx-effect: dropshadow(gaussian, #b796ec, 6, .4, 0, 0); }
+.act-glifo { -fx-background-color: #f1ebff; -fx-background-radius: 11; }
+.act-scroll, .act-scroll > .viewport { -fx-background-color: white; -fx-padding: 0; -fx-background-insets: 0; }
+.act-cuerpo { -fx-padding: 18 23; }
+.act-punto { -fx-fill: #ff9d36; }
+.act-portada {
+    -fx-min-height: 126;
+    -fx-padding: 18 19;
+    -fx-background-color: #20082a;
+    -fx-background-radius: 16;
+    -fx-background-image: url("../images/menu/impresora.png");
+    -fx-background-position: right 4px center;
+    -fx-background-repeat: no-repeat;
+    -fx-background-size: auto 112px;
+}
+.act-version { -fx-text-fill: white; -fx-font-size: 30px; -fx-font-weight: bold; }
+.act-nueva { -fx-text-fill: #f5eaff; -fx-font-size: 12px; -fx-font-weight: bold; }
+.act-previa { -fx-text-fill: #e1d8ee; -fx-font-size: 12px; }
+.act-nota {
+    -fx-background-color: #f6f4fb;
+    -fx-background-radius: 12;
+    -fx-border-color: #ebe6f3;
+    -fx-border-radius: 12;
+    -fx-padding: 12 14;
+}
+.act-pie { -fx-padding: 14 23 10 23; -fx-border-color: #e1ddeb; -fx-border-width: 1 0 0 0; }
+.act-prim, .act-sec { -fx-font-size: 14px; -fx-min-height: 37; }
+.act-prim { -fx-text-fill: white; -fx-background-color: #6032b0; -fx-min-height: 43; }
+.act-prim .act-trazo { -fx-stroke: white; }
+.act-prim:hover { -fx-background-color: #4f249e; }
+.act-progreso > .track { -fx-background-color: #edeaf4; -fx-background-radius: 6; }
+.act-progreso > .bar { -fx-background-color: #6337b8; -fx-background-insets: 0; -fx-background-radius: 6; -fx-padding: 5; }
+
+/* La capa translúcida ya atenúa el menú. Evitar el segundo atenuado del tema JavaFX. */
+.principal .cabecera:disabled .label, .principal .cabecera:disabled .button,
+.principal .scroll-menu:disabled, .principal .scroll-menu:disabled .button,
+.principal .scroll-menu:disabled .label { -fx-opacity: 1; }
+.act-fondo:compacto .act-barra { -fx-padding: 7 16 7 23; }
+.act-fondo:compacto .act-portada {
+    -fx-min-height: 103;
+    -fx-padding: 10 16;
+    -fx-background-size: auto 98px;
+}
+.act-fondo:compacto .act-cuerpo { -fx-padding: 11 19; }
+.act-fondo:compacto .act-nota { -fx-padding: 8 12; }
+.act-fondo:compacto .act-pie { -fx-padding: 10 19 6 19; }
+.act-fondo:compacto .act-sec { -fx-min-height: 30; }

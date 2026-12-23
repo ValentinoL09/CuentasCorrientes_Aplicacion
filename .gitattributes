@@ -1,0 +1,6 @@
+# Los archivos de descarga de fuentes no necesitan datos, informes ni compilaciones locales.
+*.db export-ignore
+*.db-* export-ignore
+/Reporte_Caja_*.pdf export-ignore
+/target export-ignore
+/dependency-reduced-pom.xml export-ignore

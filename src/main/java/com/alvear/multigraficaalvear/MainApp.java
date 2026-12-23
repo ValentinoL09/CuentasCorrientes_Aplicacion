@@ -1,5 +1,6 @@
 package com.alvear.multigraficaalvear;
 
+import com.alvear.multigraficaalvear.actualizacion.Actualizador;
 import com.alvear.multigraficaalvear.config.DatabaseConnection;
 import com.alvear.multigraficaalvear.config.DatabaseInitializer;
 import com.alvear.multigraficaalvear.controllers.MainDashboardController;
@@ -16,6 +17,7 @@ public class MainApp extends Application {
     @Override
     public void start(Stage ventana) {
         try {
+            Actualizador actualizador = Actualizador.instalado();
             DatabaseInitializer.initializeDatabase();
             for (String fuente : new String[]{"Inter_400Regular.ttf", "Inter_700Bold.ttf"}) {
                 Font.loadFont(MainApp.class.getResource("fonts/" + fuente).toExternalForm(), 13);
@@ -25,7 +27,9 @@ public class MainApp extends Application {
             Scene scene = new Scene(loader.load(), Math.min(1280, pantalla.getWidth() - 24),
                     Math.min(820, pantalla.getHeight() - 56));
             MainDashboardController menu = loader.getController();
-            ventana.setTitle("Multigráfica Alvear");
+            menu.configurarActualizaciones(actualizador);
+            ventana.setTitle("Multigráfica Alvear" + (actualizador == null ? "" :
+                    " · " + actualizador.version() + (actualizador.demo() ? " · DEMO" : "")));
             ventana.getIcons().add(new Image(MainApp.class.getResource("images/logo.jpg").toExternalForm()));
             ventana.setScene(scene);
             ventana.setMinWidth(Math.min(940, pantalla.getWidth()));
@@ -38,11 +42,23 @@ public class MainApp extends Application {
             });
             ventana.setMaximized(true);
             ventana.show();
+            if (actualizador != null) {
+                if (Actualizador.enPrueba() && !menu.resumenDisponible())
+                    throw new IllegalStateException("No se pudo consultar la base con la nueva versión.");
+                menu.iniciarActualizaciones();
+                actualizador.confirmarInicio();
+            }
         } catch (Exception e) {
             e.printStackTrace();
+            if (Actualizador.enPrueba()) {
+                ventana.hide();
+                javafx.application.Platform.exit();
+                return;
+            }
             new Alert(Alert.AlertType.ERROR,
                     "No se pudo iniciar Multigráfica Alvear. Verificá la instalación y el acceso a la base de datos.\n"
                             + e.getMessage()).showAndWait();
+            javafx.application.Platform.exit();
         }
     }
 

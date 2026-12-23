@@ -4,7 +4,7 @@
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.shape.*?>
 
-<BorderPane fx:id="marco" styleClass="principal" stylesheets="@../css/menu.css"
+<BorderPane fx:id="marco" styleClass="principal" stylesheets="@../css/menu.css,@../css/actualizaciones.css"
             xmlns="http://javafx.com/javafx/19" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.alvear.multigraficaalvear.controllers.MainDashboardController">
     <top>
@@ -21,6 +21,7 @@
                     styleClass="accion" onAction="#volverAlMenu"/>
             <Region HBox.hgrow="ALWAYS"/>
             <Label fx:id="lblFecha" styleClass="fecha"/>
+            <Button fx:id="btnActualizaciones" text="Actualizaciones" styleClass="act-acceso"/>
             <Button fx:id="btnSalir" text="Salir" styleClass="accion" onAction="#salir"/>
         </HBox>
     </top>
@@ -31,7 +32,7 @@
                     <HBox alignment="CENTER_LEFT" spacing="12">
                         <Label text="Menú principal" styleClass="titulo-menu"/>
                         <Region HBox.hgrow="ALWAYS"/>
-                        <Button fx:id="btnActualizarInicio" text="Actualizar" styleClass="enlace-menu" onAction="#actualizarSiVisible"/>
+                        <Button fx:id="btnActualizarInicio" text="Actualizar resumen" styleClass="enlace-menu" onAction="#actualizarSiVisible"/>
                     </HBox>
                     <GridPane fx:id="mosaico" hgap="16" vgap="14">
                         <columnConstraints>
