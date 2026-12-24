@@ -1,49 +1,156 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
+<?import javafx.scene.image.*?>
 <?import javafx.scene.layout.*?>
 
-<VBox styleClass="fondo-cuentas" stylesheets="@../css/styles.css" xmlns="http://javafx.com/javafx/19"
-      xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.alvear.multigraficaalvear.controllers.CuentasCorrientesController"
-      spacing="12">
-    <Label styleClass="titulo-naranja" text="Cuentas corrientes"/>
-    <VBox styleClass="panel-formulario" VBox.vgrow="ALWAYS" spacing="12">
-        <HBox alignment="CENTER_LEFT" spacing="18">
-            <TextField fx:id="txtBuscar" promptText="Buscar por cliente o número de venta" HBox.hgrow="ALWAYS"
-                       styleClass="input-form"/>
-            <CheckBox fx:id="chkSaldadas" text="Incluir ventas saldadas" styleClass="label-form"/>
-        </HBox>
-        <TableView fx:id="tblVentas" styleClass="tabla-oscura" VBox.vgrow="ALWAYS" prefHeight="230" minHeight="100">
-            <columns>
-                <TableColumn fx:id="colIdVenta" text="Venta" prefWidth="70"/>
-                <TableColumn fx:id="colFecha" text="Fecha" prefWidth="110"/>
-                <TableColumn fx:id="colCliente" text="Cliente" prefWidth="230"/>
-                <TableColumn fx:id="colTotal" text="Total" prefWidth="120"/>
-                <TableColumn fx:id="colRecibido" text="Pagado" prefWidth="120"/>
-                <TableColumn fx:id="colSaldoPendiente" text="Saldo pendiente" prefWidth="150"/>
-            </columns>
-            <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
-            <placeholder><Label styleClass="label-form" text="Sin resultados. Para buscar una venta ya pagada, activá Incluir ventas saldadas."/></placeholder>
-        </TableView>
-        <HBox alignment="CENTER_LEFT" spacing="12">
-            <Label fx:id="lblHistorial" styleClass="label-form" text="Historial de pagos"/>
-            <Region HBox.hgrow="ALWAYS"/>
-            <Button fx:id="btnEditarPago" text="Modificar pago" onAction="#editarPago" styleClass="btn-form-secundario" minHeight="35"/>
-        </HBox>
-        <TableView fx:id="tblPagos" styleClass="tabla-oscura" VBox.vgrow="ALWAYS" prefHeight="145" minHeight="90">
-            <columns>
-                <TableColumn fx:id="colPagoId" text="Nº de pago" prefWidth="90"/>
-                <TableColumn fx:id="colPagoFecha" text="Fecha del pago" prefWidth="150"/>
-                <TableColumn fx:id="colPagoMonto" text="Monto pagado" prefWidth="200"/>
-            </columns>
-            <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
-            <placeholder><Label fx:id="lblSinPagos" styleClass="label-form" text="Seleccioná una venta para ver sus pagos."/></placeholder>
-        </TableView>
-        <HBox fx:id="panelPago" spacing="12" alignment="CENTER_RIGHT">
-            <Label text="Fecha" styleClass="label-form"/>
-            <DatePicker fx:id="dpFechaPago" editable="false" prefWidth="155" minHeight="40" styleClass="input-form"/>
-            <Label text="Nuevo pago" styleClass="label-form"/>
-            <TextField fx:id="txtMontoPagar" promptText="0,00" prefWidth="150" minHeight="40" styleClass="input-form"/>
-            <Button fx:id="btnRegistrarPago" text="Registrar pago" onAction="#registrarPago" minHeight="40" styleClass="btn-form-primario"/>
-        </HBox>
-    </VBox>
-</VBox>
+<ScrollPane xmlns="http://javafx.com/javafx/19" xmlns:fx="http://javafx.com/fxml/1"
+        fx:controller="com.alvear.multigraficaalvear.controllers.CuentasCorrientesController"
+        fx:id="vista" fitToWidth="true" fitToHeight="true" focusTraversable="false"
+        styleClass="ventas,cuentas" stylesheets="@../css/ventas.css,@../css/cuentas.css">
+    <StackPane alignment="TOP_CENTER">
+        <VBox minWidth="884" maxWidth="1300" maxHeight="910" styleClass="contenido">
+            <HBox spacing="12" alignment="CENTER_LEFT">
+                <StackPane styleClass="icono-titulo">
+                    <ImageView fitHeight="26" fitWidth="26" preserveRatio="true">
+                        <image><Image url="@../images/menu/cuenta_corriente.png"/></image>
+                    </ImageView>
+                </StackPane>
+                <Label text="Cuentas corrientes" styleClass="titulo"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="btnBorradores" visible="false" managed="false" styleClass="pendientes"
+                        onAction="#irABorrador"/>
+                <HBox styleClass="pestanas" spacing="3">
+                    <Button fx:id="btnConDeuda" text="Con deuda" onAction="#conDeuda"/>
+                    <Button fx:id="btnTodos" text="Todos los clientes" onAction="#todos"/>
+                </HBox>
+            </HBox>
+            <HBox fx:id="aviso" visible="false" managed="false" styleClass="mensaje" alignment="CENTER_LEFT" spacing="12">
+                <Label fx:id="lblAviso" wrapText="true" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                <Button text="Cerrar" onAction="#cerrarAviso" styleClass="enlace"/>
+            </HBox>
+            <GridPane VBox.vgrow="ALWAYS" styleClass="columnas">
+                <columnConstraints>
+                    <ColumnConstraints percentWidth="27"/>
+                    <ColumnConstraints percentWidth="73"/>
+                </columnConstraints>
+                <rowConstraints><RowConstraints vgrow="ALWAYS"/></rowConstraints>
+                <VBox styleClass="bloque" minWidth="0">
+                    <VBox styleClass="filtros">
+                        <HBox alignment="CENTER_LEFT" spacing="7">
+                            <Label text="Clientes" styleClass="subtitulo"/>
+                            <Label fx:id="lblCantidadClientes" styleClass="contador"/>
+                            <Region HBox.hgrow="ALWAYS" minWidth="0"/>
+                            <ComboBox fx:id="orden" accessibleText="Ordenar clientes" styleClass="orden"/>
+                        </HBox>
+                        <HBox fx:id="buscador" alignment="CENTER_LEFT" styleClass="buscador" spacing="8">
+                            <TextField fx:id="txtBuscar" promptText="Buscar cliente o nº de venta" minWidth="0" HBox.hgrow="ALWAYS"/>
+                            <Button fx:id="btnLimpiar" text="×" accessibleText="Borrar búsqueda" onAction="#limpiar" styleClass="borrar"/>
+                        </HBox>
+                    </VBox>
+                    <ListView fx:id="listaClientes" VBox.vgrow="ALWAYS" minHeight="75" minWidth="0"
+                              accessibleText="Cuentas por cliente">
+                        <placeholder><Label fx:id="sinClientes" wrapText="true" maxWidth="185"/></placeholder>
+                    </ListView>
+                    <HBox styleClass="pie-lista" alignment="CENTER_LEFT" spacing="5">
+                        <Label text="Total a cobrar" styleClass="secundario" minWidth="0"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="totalGeneral" styleClass="negrita"/>
+                    </HBox>
+                </VBox>
+                <VBox GridPane.columnIndex="1" styleClass="bloque" minWidth="0">
+                    <HBox alignment="CENTER_LEFT" styleClass="franja" spacing="14">
+                        <StackPane fx:id="avatar"/>
+                        <VBox HBox.hgrow="ALWAYS" alignment="CENTER_LEFT" minWidth="0" spacing="3">
+                            <Label fx:id="nombreCliente" styleClass="saldo"/>
+                            <Label fx:id="resumenCliente" styleClass="leyenda-saldo"/>
+                        </VBox>
+                        <VBox alignment="CENTER_RIGHT" minWidth="-Infinity">
+                            <Label text="Deuda del cliente" styleClass="leyenda-total"/>
+                            <Label fx:id="deudaCliente" styleClass="total"/>
+                        </VBox>
+                    </HBox>
+                    <HBox styleClass="fila-titulo" alignment="CENTER_LEFT">
+                        <Label text="Ventas del cliente" styleClass="subtitulo"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <CheckBox fx:id="chkSaldadas" text="Incluir saldadas"/>
+                    </HBox>
+                    <TableView fx:id="tblVentas" VBox.vgrow="ALWAYS" minWidth="0" minHeight="108" prefHeight="154">
+                        <placeholder><Label fx:id="sinVentas" wrapText="true"/></placeholder>
+                    </TableView>
+                    <HBox alignment="CENTER_LEFT" styleClass="venta-elegida" spacing="12">
+                        <Label fx:id="numeroVenta" styleClass="seccion" minWidth="-Infinity"/>
+                        <Label fx:id="detalleVenta" styleClass="secundario" minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                        <Label text="Saldo de la venta" minWidth="-Infinity"/>
+                        <Label fx:id="saldoVenta" styleClass="seccion" minWidth="-Infinity"/>
+                    </HBox>
+                    <GridPane styleClass="cobros">
+                        <columnConstraints>
+                            <ColumnConstraints percentWidth="42"/>
+                            <ColumnConstraints percentWidth="58"/>
+                        </columnConstraints>
+                        <VBox styleClass="historial" minWidth="0">
+                            <HBox alignment="CENTER_LEFT" spacing="9" styleClass="titulo-pagos">
+                                <Label text="Historial de pagos" styleClass="seccion"/>
+                                <Label fx:id="cantidadPagos" styleClass="contador"/>
+                            </HBox>
+                            <ListView fx:id="listaPagos" minHeight="65" prefHeight="115" minWidth="0" VBox.vgrow="ALWAYS"
+                                      accessibleText="Pagos de la venta">
+                                <placeholder><Label fx:id="lblSinPagos" wrapText="true" maxWidth="200"/></placeholder>
+                            </ListView>
+                        </VBox>
+                        <VBox styleClass="nuevo" GridPane.columnIndex="1" minWidth="0">
+                            <HBox alignment="CENTER_LEFT">
+                                <Label fx:id="tituloPago" text="Nuevo pago" styleClass="seccion"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Button fx:id="btnLimpiarPago" text="Limpiar" styleClass="enlace" onAction="#limpiarPago"/>
+                            </HBox>
+                            <VBox fx:id="panelPago" styleClass="formulario" minWidth="0">
+                                <GridPane hgap="12">
+                                    <columnConstraints>
+                                        <ColumnConstraints percentWidth="46"/>
+                                        <ColumnConstraints percentWidth="54"/>
+                                    </columnConstraints>
+                                    <VBox styleClass="campo" minWidth="0">
+                                        <Label text="Fecha de pago"/>
+                                        <DatePicker fx:id="dpFechaPago" editable="false" styleClass="selector-fecha" minWidth="0" maxWidth="Infinity"/>
+                                    </VBox>
+                                    <VBox styleClass="campo" minWidth="0" GridPane.columnIndex="1">
+                                        <HBox alignment="CENTER_LEFT">
+                                            <Label text="Monto"/>
+                                            <Region HBox.hgrow="ALWAYS"/>
+                                            <Button fx:id="btnUsarSaldo" text="Usar saldo" styleClass="enlace" onAction="#usarSaldo"/>
+                                        </HBox>
+                                        <HBox fx:id="campoImporte" styleClass="control,moneda" alignment="CENTER_LEFT">
+                                            <Label text="\$"/>
+                                            <TextField fx:id="txtMontoPagar" promptText="0,00" minWidth="0" alignment="CENTER_RIGHT"
+                                                       HBox.hgrow="ALWAYS" accessibleText="Importe del pago" onAction="#registrarPago"/>
+                                        </HBox>
+                                    </VBox>
+                                </GridPane>
+                                <StackPane styleClass="proyeccion">
+                                    <GridPane fx:id="saldos">
+                                        <columnConstraints>
+                                            <ColumnConstraints percentWidth="50"/>
+                                            <ColumnConstraints percentWidth="50"/>
+                                        </columnConstraints>
+                                        <VBox alignment="CENTER_LEFT">
+                                            <Label text="Saldo tras el pago" styleClass="leyenda"/>
+                                            <Label fx:id="saldoNuevo" styleClass="cifra"/>
+                                        </VBox>
+                                        <VBox GridPane.columnIndex="1" styleClass="segunda" alignment="CENTER_LEFT">
+                                            <Label text="Deuda restante del cliente" styleClass="leyenda"/>
+                                            <Label fx:id="deudaNueva" styleClass="cifra"/>
+                                        </VBox>
+                                    </GridPane>
+                                    <Label fx:id="errorPago" wrapText="true" visible="false" styleClass="motivo" maxWidth="Infinity"/>
+                                </StackPane>
+                                <Button fx:id="btnRegistrarPago" text="Registrar pago" styleClass="accion-venta,confirmar"
+                                        maxWidth="Infinity" onAction="#registrarPago"/>
+                            </VBox>
+                        </VBox>
+                    </GridPane>
+                </VBox>
+            </GridPane>
+        </VBox>
+    </StackPane>
+</ScrollPane>

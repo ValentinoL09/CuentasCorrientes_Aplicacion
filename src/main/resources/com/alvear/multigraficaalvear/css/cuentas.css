@@ -1,0 +1,138 @@
+.cuentas .columnas { -fx-hgap:18; }
+.cuentas .filtros { -fx-padding:14 16 16; -fx-spacing:12; }
+.cuentas .orden {
+    -fx-cursor:hand; -fx-padding:0; -fx-background-insets:0; -fx-background-radius:9;
+    -fx-background-color:#f6f3fc; -fx-border-color:#e1daef; -fx-border-radius:9;
+    -fx-pref-width:146; -fx-min-height:33; -fx-max-height:33;
+}
+.cuentas .orden:hover { -fx-background-color:#eee7ff; -fx-border-color:#b49be5; }
+.cuentas .orden:showing { -fx-background-color:#efe9ff; -fx-border-color:#8655d8; }
+.cuentas .orden > .list-cell {
+    -fx-background-color:transparent; -fx-text-fill:#5f32b4; -fx-font-weight:bold;
+    -fx-font-size:12; -fx-padding:0 0 0 10; -fx-graphic-text-gap:7;
+}
+.cuentas .orden > .arrow-button { -fx-padding:0 10 0 3; -fx-background-color:transparent; }
+.cuentas .orden .arrow {
+    -fx-background-color:#6435c6; -fx-padding:3 5;
+    -fx-shape:"M0 1.5 L1.5 0 L6 4.5 L10.5 0 L12 1.5 L6 7.5 Z";
+}
+.cuentas .orden:showing .arrow { -fx-rotate:180; }
+.simbolo-orden { -fx-stroke:#6538bc; -fx-fill:transparent; -fx-stroke-width:1.6;
+    -fx-stroke-line-cap:round; -fx-stroke-line-join:round; }
+.list-view#listaOrden {
+    -fx-font-family:"Inter"; -fx-padding:6; -fx-background-color:white;
+    -fx-background-radius:12; -fx-background-insets:0; -fx-border-width:1;
+    -fx-border-radius:12; -fx-border-color:#d8ccea;
+}
+#listaOrden .list-cell:filled {
+    -fx-cursor:hand; -fx-padding:5 11; -fx-background-insets:1 0; -fx-background-radius:9;
+    -fx-border-width:0; -fx-background-color:white;
+}
+#listaOrden .negrita { -fx-font-weight:bold; -fx-text-fill:#251e37; -fx-font-size:14; }
+#listaOrden .secundario { -fx-text-fill:#655f78; -fx-font-size:12.5; }
+#listaOrden .icono-orden { -fx-background-color:#f3effa; -fx-background-radius:10;
+    -fx-min-width:34; -fx-max-width:34; -fx-min-height:34; -fx-max-height:34; }
+#listaOrden .marca-orden { -fx-opacity:0; -fx-stroke:#6032bb; -fx-stroke-width:2; }
+#listaOrden .list-cell:filled:selected { -fx-background-color:#efe9ff; }
+#listaOrden .list-cell:filled:selected .marca-orden { -fx-opacity:1; }
+#listaOrden .list-cell:filled:hover { -fx-background-color:#f4f0fc; }
+#listaOrden .list-cell:filled:selected:hover { -fx-background-color:#e6dbff; }
+#listaOrden .list-cell:filled:selected .negrita, #listaOrden .list-cell:filled:hover .negrita { -fx-text-fill:#5e2bb2; }
+#listaOrden .list-cell:filled:selected .icono-orden, #listaOrden .list-cell:filled:hover .icono-orden {
+    -fx-background-color:white;
+}
+.cuentas .buscador { -fx-min-height:42; -fx-pref-height:42; -fx-max-height:42; }
+.cuentas .buscador .text-field { -fx-font-size:13; }
+.cuentas .borrar { -fx-min-width:23; -fx-font-size:18; -fx-text-fill:#726985; }
+.cuentas .list-view, .cuentas .list-view .list-cell { -fx-background-insets:0; -fx-background-color:white; -fx-padding:0; }
+.cuentas .list-view .list-cell:filled { -fx-border-width:1 0 0; -fx-border-color:#edeaf3; }
+.cuentas .list-view .list-cell:filled:hover { -fx-background-color:#faf9fd; }
+.cuentas #listaClientes .list-cell:filled { -fx-padding:0 15; -fx-cell-size:70; -fx-cursor:hand; }
+.cuentas #listaClientes .list-cell:filled:selected, .cuentas #tblVentas .table-row-cell:filled:selected {
+    -fx-background-color:#f4f0ff; -fx-background-insets:0;
+    -fx-border-color:#edeaf3 transparent transparent #6435c6; -fx-border-width:1 0 0 4; }
+.cuentas #listaClientes .list-cell:filled:selected { -fx-padding:0 15 0 11; }
+.cuentas #listaClientes .negrita { -fx-font-size:13.5; }
+.cuentas #listaClientes .list-cell:selected .negrita, .cuentas #listaClientes .list-cell:selected .precio-lista,
+.cuentas #tblVentas .table-row-cell:filled:selected .negrita { -fx-text-fill:#6435c6; }
+.cuentas .precio-lista { -fx-font-weight:bold; }
+.cuentas .iniciales { -fx-text-fill:-tinta; -fx-background-radius:25; -fx-font-size:12; -fx-font-weight:bold; }
+.cuentas .franja .iniciales { -fx-text-fill:white; -fx-background-color:#ffffff24; -fx-min-width:42;
+    -fx-min-height:42; -fx-max-width:42; -fx-max-height:42; -fx-font-size:14; }
+.cuentas .pie-lista { -fx-background-color:#faf9fd; -fx-background-radius:0 0 16 16; -fx-padding:19 17;
+    -fx-border-width:1 0 0; -fx-border-color:#edeaf3; }
+.cuentas .pie-lista .negrita { -fx-font-size:15; }
+.cuentas .fila-titulo { -fx-padding:15 21; }
+.cuentas .check-box { -fx-font-size:13; -fx-text-fill:#655f78; -fx-cursor:hand; }
+.cuentas .check-box .box { -fx-border-color:#b6adc9; -fx-border-radius:4; -fx-background-radius:4;
+    -fx-background-color:white; -fx-background-insets:0; -fx-padding:3; }
+.cuentas .check-box:selected .box { -fx-background-color:#6435c6; -fx-border-color:#6435c6; }
+.cuentas .check-box:selected .mark { -fx-background-color:white; }
+.cuentas .check-box:focused .box, .cuentas .orden:focused { -fx-effect:dropshadow(gaussian,#a98de0,5,.15,0,0); }
+.cuentas .table-view { -fx-padding:0; }
+.cuentas #tblVentas .table-row-cell:filled { -fx-cell-size:55; -fx-cursor:hand; }
+.cuentas .label.insignia.sin-pagos { -fx-background-color:#feecf2; -fx-text-fill:#8f3655; }
+.cuentas .venta-elegida { -fx-background-color:#f7f5fc; -fx-border-width:1 0; -fx-border-color:#e2deef;
+    -fx-padding:16 21; }
+.cuentas .seccion { -fx-font-weight:bold; -fx-font-size:16; }
+.cuentas .historial { -fx-border-color:#e2deef; -fx-border-width:0 1 0 0; -fx-padding:17 0 12; }
+.cuentas .titulo-pagos { -fx-padding:0 20 10; }
+.cuentas #listaPagos .list-cell:filled { -fx-padding:0 20; -fx-cell-size:65; }
+.cuentas .modificar { -fx-graphic-text-gap:7; -fx-font-size:12; }
+.cuentas .modificar .trazo { -fx-stroke:#6533bd; -fx-scale-x:.86; -fx-scale-y:.86; }
+.cuentas .nuevo { -fx-padding:18 20; -fx-spacing:12; }
+.cuentas .formulario { -fx-spacing:11; }
+.cuentas .proyeccion { -fx-background-color:#f5f1ff; -fx-background-radius:9; -fx-padding:7 12; -fx-min-height:49; }
+.cuentas .proyeccion .label { -fx-text-fill:#502c8e; }
+.cuentas .proyeccion .leyenda { -fx-font-size:12; }
+.cuentas .proyeccion .cifra { -fx-font-size:15; -fx-font-weight:bold; }
+.cuentas .segunda { -fx-border-color:#d5cbea; -fx-border-width:0 0 0 1; -fx-padding:0 0 0 13; }
+.cuentas .proyeccion .motivo, .revision-pago .motivo { -fx-text-fill:#a2183c; -fx-font-size:13; }
+.cuentas .pendientes { -fx-background-color:#ffefd9; -fx-padding:7 11; -fx-text-fill:#894410; -fx-font-size:13; }
+.cuentas .mensaje { -fx-background-color:#e1f5eb; -fx-padding:8 14; -fx-background-radius:8; }
+.cuentas .mensaje .label { -fx-text-fill:#125f49; -fx-font-size:13; -fx-font-weight:bold; }
+.cuentas .mensaje:problema { -fx-background-color:#ffebe9; }
+.cuentas .mensaje:problema .label { -fx-text-fill:#a2183c; }
+.revision-pago .identidad { -fx-background-color:#32194f; -fx-background-radius:12; -fx-padding:16; }
+.revision-pago .identidad .label { -fx-text-fill:white; }
+.revision-pago .identidad .pie { -fx-font-size:13; -fx-text-fill:#ebdeff; }
+.revision-pago .resultado-pago { -fx-padding:11 15; -fx-background-color:#f4f0ff; -fx-background-radius:10;
+    -fx-text-fill:#4d2888; -fx-font-weight:bold; -fx-line-spacing:5; }
+.revision-pago .resultado-pago.motivo { -fx-text-fill:#a2183c; -fx-background-color:#ffebe9; }
+.cuentas:compacta .fila-titulo, .cuentas:compacta .venta-elegida { -fx-padding:9 17; }
+.cuentas:compacta .nuevo { -fx-spacing:7; -fx-padding:12 16; }
+.cuentas:compacta .historial { -fx-padding:10 0; }
+.cuentas:compacta .formulario { -fx-spacing:8; }
+.cuentas:compacta #tblVentas .table-row-cell:filled { -fx-cell-size:46; }
+.cuentas:compacta #listaClientes .list-cell:filled { -fx-cell-size:59; }
+.cuentas:compacta #listaPagos .list-cell:filled { -fx-cell-size:55; }
+.cuentas:estrecha .contenido { -fx-padding:12 14 16; -fx-spacing:12; }
+.cuentas:estrecha .columnas { -fx-hgap:12; }
+.cuentas:estrecha .filtros { -fx-padding:12 8; -fx-spacing:8; }
+.cuentas:estrecha .orden { -fx-pref-width:124; }
+.cuentas:estrecha .orden > .list-cell { -fx-padding:0 0 0 8; -fx-font-size:11.5; -fx-content-display:text-only; }
+.cuentas:estrecha .subtitulo { -fx-font-size:16; }
+.cuentas:estrecha .list-view .list-cell .label, .cuentas:estrecha .table-cell .label { -fx-font-size:12; }
+.cuentas:estrecha #listaClientes .list-cell:filled { -fx-padding:0 7; }
+.cuentas:estrecha #listaClientes .list-cell:filled:selected { -fx-padding:0 7 0 3; }
+.cuentas:estrecha #listaClientes .iniciales { -fx-min-width:25; -fx-max-width:25; -fx-min-height:25; -fx-max-height:25; }
+.cuentas:estrecha .buscador { -fx-padding:0 5 0 8; }
+.cuentas:estrecha .buscador .text-field { -fx-font-size:12; }
+.cuentas:estrecha .pie-lista, .cuentas:estrecha .nuevo { -fx-padding:12 10; }
+.cuentas:estrecha .table-cell, .cuentas:estrecha .column-header .label { -fx-padding:0 3; -fx-font-size:11; }
+.cuentas:estrecha .table-cell.izquierda, .cuentas:estrecha .column-header.izquierda .label { -fx-padding:0 4 0 10; }
+.cuentas:estrecha .table-cell .label.insignia { -fx-font-size:11; -fx-padding:4 6; }
+.cuentas:estrecha #listaPagos .list-cell:filled { -fx-padding:0 9; }
+.cuentas:estrecha .modificar { -fx-content-display:text-only; -fx-font-size:11.5; }
+.cuentas:estrecha .proyeccion { -fx-padding:7 8; }
+.cuentas:estrecha .proyeccion .leyenda { -fx-font-size:11; }
+.cuentas:estrecha .segunda { -fx-padding:0 0 0 8; }
+.cuentas #txtBuscar { -fx-alignment:center-left; }
+.cuentas:estrecha:compacta .franja { -fx-padding:6 14; }
+.cuentas:estrecha:compacta .franja .saldo { -fx-font-size:17; }
+.cuentas:estrecha:compacta .franja .total { -fx-font-size:21; }
+.cuentas:estrecha:compacta .nuevo { -fx-padding:9 10; -fx-spacing:6; }
+.cuentas:estrecha:compacta .fila-titulo, .cuentas:estrecha:compacta .venta-elegida { -fx-padding:6 12; }
+.cuentas:estrecha:compacta .formulario { -fx-spacing:6; }
+.cuentas:estrecha:compacta .campo { -fx-spacing:3; }
+.cuentas:estrecha:compacta .proyeccion { -fx-min-height:42; -fx-padding:4 8; }
