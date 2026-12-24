@@ -91,9 +91,23 @@
             <HBox fx:id="panelHistorial" styleClass="secciones" visible="false" managed="false" VBox.vgrow="ALWAYS">
                 <VBox styleClass="bloque" HBox.hgrow="ALWAYS" minWidth="485">
                     <HBox styleClass="subcabecera" alignment="CENTER_LEFT" spacing="10">
-                        <Label text="Historial de ventas" styleClass="subtitulo"/>
+                        <Label text="Historial de ventas" styleClass="subtitulo" minWidth="-Infinity"/>
+                        <Label fx:id="histResultados" styleClass="contador" minWidth="-Infinity"/>
                         <Region HBox.hgrow="ALWAYS"/>
-                        <TextField fx:id="txtBuscar" promptText="Buscar cliente o número" prefWidth="255" minWidth="165" styleClass="entrada"/>
+                        <StackPane alignment="CENTER_LEFT" prefWidth="314" minWidth="174">
+                            <TextField fx:id="txtBuscar" promptText="Buscar por cliente, número o detalle"
+                                       accessibleText="Buscar por cliente, número o detalle" styleClass="entrada"/>
+                            <StackPane fx:id="iconoBuscarHistorial" maxWidth="40" mouseTransparent="true"/>
+                        </StackPane>
+                    </HBox>
+                    <HBox styleClass="filtros-historial" alignment="CENTER_LEFT">
+                        <RadioButton fx:id="filtroTodas" text="Todas"/>
+                        <RadioButton fx:id="filtroSinPagos" text="Sin pagos"/>
+                        <RadioButton fx:id="filtroParcial" text="Pago parcial"/>
+                        <RadioButton fx:id="filtroSaldadas" text="Saldadas"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button fx:id="limpiarHistorial" text="Limpiar" styleClass="enlace" onAction="#restablecerFiltros"
+                                accessibleText="Limpiar la búsqueda y el estado de pago"/>
                     </HBox>
                     <TableView fx:id="tblHistorial" VBox.vgrow="ALWAYS"/>
                 </VBox>

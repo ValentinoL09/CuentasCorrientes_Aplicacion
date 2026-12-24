@@ -44,3 +44,19 @@ El comando `java -cp target/classes distribucion/Empaquetar.java internet $jar $
 Al abrir la demo por primera vez se crea una base local con dos clientes y dos servicios de ejemplo. El programa rechaza una base previa que no pertenezca a la demo. Para probar el saldo, registrá una unidad de Etiquetas para Taller Sur por $32.500 con una entrega de $12.000. Tras actualizar deben quedar $20.500 pendientes. Abrí la carpeta de respaldos y verificá que exista una copia anterior al reinicio.
 
 La prueba automática de descarga se ejecuta desde una extracción nueva, con el JAR inicial en el classpath y el código fuente de `ProbarInternet.java` en una ruta externa. Consulta el canal de prueba, verifica la firma y la descarga, crea un respaldo y verifica los saldos en la copia y en la base de ejemplo. No modifica instalaciones existentes.
+
+## Actualización estable 1.0.1
+
+El historial permite combinar la búsqueda por cliente, número o detalle con el estado del pago. La actualización utiliza el esquema existente y los mismos importes en centavos. La demo anterior conserva su propia clave y su etiqueta de prueba.
+
+El titular firma localmente el paquete. Las herramientas de escritorio de `distribucion/casa` preparan la prueba doméstica. Una instalación independiente usa una nueva firma y una copia verificada de la base de ejemplo si la firma de la prueba anterior se perdió. El respaldo de la clave se guarda por separado. La clave privada y la contraseña permanecen fuera de GitHub.
+
+El flujo de publicación comprueba los archivos firmados y publica solo `actualizacion.mg` y `Multigrafica-1.0.1.jar`. Los identificadores temporales de objetos del flujo corresponden a esta entrega. Para verificarla después de su publicación, descargá ambos adjuntos desde GitHub Releases a una carpeta nueva y comprobá los hashes con los valores del flujo. Desde la raíz del proyecto, en PowerShell con Java 17 y Maven, ejecutá lo siguiente. El último argumento comprueba la oferta de actualización en línea mientras 1.0.1 sea la última versión estable. Omitilo para la comprobación local.
+
+```powershell
+mvn clean test
+$dir = "..\Entrega-1.0.1"
+java "-Dfile.encoding=UTF-8" -cp "target/classes;$dir\Multigrafica-1.0.1.jar" distribucion/VerificarEntrega.java $dir 1.0.1 1.0.0
+```
+
+La comprobación de la entrega complementa la verificación de la aplicación instalada. Esa aplicación usa la clave pública que recibió con su instalador y exige que coincida antes de aceptar una actualización.

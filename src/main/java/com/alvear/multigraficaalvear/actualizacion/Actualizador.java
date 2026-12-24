@@ -37,12 +37,13 @@ public final class Actualizador {
         if (config == null) return null;
         if (!config.version().equals(System.getProperty("mg.version")))
             throw new IOException("Usá Iniciar.cmd desde la carpeta completa.");
-        if (config.pruebaWeb()) BaseDePrueba.abrir(Path.of("."));
+        if (config.pruebaWeb() || enCasa()) BaseDePrueba.abrir(Path.of("."));
         if (!Files.isRegularFile(Path.of("multigrafica.db")) || Files.size(Path.of("multigrafica.db")) == 0)
             throw new IOException("Usá Iniciar.cmd desde la carpeta completa.");
         return new Actualizador(Path.of("."), config);
     }
 
+    public static boolean enCasa() { return Files.isRegularFile(BaseDePrueba.CASA); }
     public String version() { return canal.version(); }
     public boolean demo() { return canal.demo(); }
     public boolean local() { return canal.local(); }

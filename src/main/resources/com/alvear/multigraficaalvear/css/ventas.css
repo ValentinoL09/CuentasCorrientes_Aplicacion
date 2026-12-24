@@ -183,3 +183,30 @@
 .ventas:angosta .buscador .text-field { -fx-font-size:13; }
 .ventas:angosta .pestanas .button { -fx-padding:0 10; }
 
+
+/* Historial de ventas */
+.ventas #txtBuscar { -fx-padding:0 10 0 36; -fx-font-size:13; }
+.ventas .filtros-historial { -fx-spacing:7; -fx-padding:0 22 16; }
+.ventas .filtros-historial .radio-button {
+    -fx-cursor:hand; -fx-font-size:12.5; -fx-font-weight:bold; -fx-text-fill:#544b67;
+    -fx-label-padding:0; -fx-padding:8 14; -fx-graphic-text-gap:0; -fx-alignment:center;
+    -fx-border-width:1; -fx-border-color:#e4e0ee; -fx-border-radius:16;
+    -fx-background-color:white; -fx-background-radius:16; -fx-background-insets:0;
+}
+.ventas .filtros-historial .radio-button .radio,
+.ventas .filtros-historial .radio-button .dot {
+    -fx-padding:0; -fx-background-color:transparent; -fx-border-width:0;
+}
+.ventas .filtros-historial .radio-button:hover { -fx-background-color:#f4f0fc; }
+.ventas .filtros-historial .radio-button:selected {
+    -fx-background-color:#6032b0; -fx-border-color:#6032b0; -fx-text-fill:white;
+}
+.ventas .filtros-historial .radio-button:focused { -fx-border-color:#a789eb; }
+.ventas #limpiarHistorial { -fx-graphic-text-gap:6; -fx-padding:0 3; -fx-max-height:32; -fx-min-height:30; }
+.ventas #limpiarHistorial .trazo { -fx-stroke:#6435c6; }
+.ventas:compacta .filtros-historial { -fx-padding:0 17 12; }
+.ventas:angosta .filtros-historial { -fx-spacing:5; -fx-padding:0 14 12; }
+.ventas:angosta .filtros-historial .radio-button { -fx-font-size:12; -fx-padding:7 10; }
+.ventas:angosta #panelHistorial .subcabecera { -fx-padding:12 14; }
+.ventas:angosta #txtBuscar { -fx-font-size:12; }
+.ventas:angosta #panelHistorial .subtitulo { -fx-font-size:16; }

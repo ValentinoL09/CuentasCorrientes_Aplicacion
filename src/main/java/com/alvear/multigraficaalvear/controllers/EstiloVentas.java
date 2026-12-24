@@ -107,10 +107,9 @@ final class EstiloVentas {
 
     static void estado(Label l, long total, long pago) {
         l.setMinWidth(Region.USE_PREF_SIZE);
-        boolean invalido = pago<0 || pago>total;
-        boolean saldada = total>0 && pago==total;
-        l.setText(invalido?"Revisar monto":total==0?"Sin artículos":saldada?"Saldada":pago>0?"Pago parcial":"Sin pagos");
-        l.getStyleClass().setAll("label","insignia",invalido?"invalido":saldada?"saldada":pago>0?"parcial":"sin-pagos");
+        var estado = EntradaHistorial.Estado.calcular(total, pago);
+        l.setText(estado.etiqueta);
+        l.getStyleClass().setAll("label", "insignia", estado.estilo);
     }
 
     static <T> TableColumn<T,T> columna(TableView<T> tabla, String titulo, double ancho, String clase,

@@ -1,6 +1,7 @@
 package com.alvear.multigraficaalvear.controllers;
 
 import com.alvear.multigraficaalvear.daos.*;
+import com.alvear.multigraficaalvear.controllers.EntradaHistorial.Estado;
 import com.alvear.multigraficaalvear.models.*;
 import com.alvear.multigraficaalvear.utils.FormatoUtil;
 import com.alvear.multigraficaalvear.utils.Importes;
@@ -39,6 +40,10 @@ public class VentasController implements Formulario {
     @FXML private Label lblTotal, lblSaldo, lblEstado, lblCantidad, lblAviso;
     @FXML private Label histNumero, histCliente, histFecha, histEstado, histTotal, histRecibido, histSaldo;
     @FXML private TextArea histNota;
+    @FXML private Label histResultados;
+    @FXML private StackPane iconoBuscarHistorial;
+    @FXML private RadioButton filtroTodas, filtroSinPagos, filtroParcial, filtroSaldadas;
+    @FXML private Button limpiarHistorial;
     @FXML private TableView<DetalleVenta> tblCarrito, tblDetalleHistorial;
     @FXML private TableView<Venta> tblHistorial;
 
@@ -47,7 +52,10 @@ public class VentasController implements Formulario {
     private final VentaDAO ventaDAO = new VentaDAO();
     private final DetalleVentaDAO detalleDAO = new DetalleVentaDAO();
     private final ObservableList<DetalleVenta> carrito = FXCollections.observableArrayList();
-    private final List<Venta> historial = new ArrayList<>();
+    private List<EntradaHistorial> historial = List.of();
+    private final ToggleGroup estadoHistorial = new ToggleGroup();
+    private final Label sinVentas = texto("No hay ventas para mostrar.", "secundario");
+    private boolean ajustandoFiltros;
     private Map<Integer,Long> saldos;
     private Map<Integer,Servicio> servicios = Map.of();
     private SelectorVenta<Cliente> cliente;
@@ -171,7 +179,17 @@ public class VentasController implements Formulario {
     private static Label importe(double n) { return new Label(dinero(Importes.centavos(n))); }
 
     private void configurarHistorial() {
-        tblHistorial.setPlaceholder(texto("No hay ventas para mostrar.","secundario"));
+        tblHistorial.setPlaceholder(sinVentas);
+        iconoBuscarHistorial.getChildren().add(trazo("buscar"));
+        txtBuscar.widthProperty().addListener((o, a, ancho) -> txtBuscar.setPromptText(
+                ancho.doubleValue() < 284 ? "Cliente, número o detalle" : "Buscar por cliente, número o detalle"));
+        limpiarHistorial.setGraphic(trazo("limpiar"));
+        filtroSinPagos.setUserData(Estado.SIN_PAGOS);
+        filtroParcial.setUserData(Estado.PARCIAL);
+        filtroSaldadas.setUserData(Estado.SALDADA);
+        estadoHistorial.getToggles().addAll(filtroTodas, filtroSinPagos, filtroParcial, filtroSaldadas);
+        estadoHistorial.selectToggle(filtroTodas);
+        estadoHistorial.selectedToggleProperty().addListener((o, a, b) -> filtrarHistorial());
         tblDetalleHistorial.setPlaceholder(texto("Sin artículos registrados.","secundario"));
         columna(tblHistorial,"Venta",69,"izquierda",v -> texto("#"+v.getId(),"resaltado"));
         columna(tblHistorial,"Fecha",101,"centro",v -> new Label(FECHA.format(v.getFecha())));
@@ -202,27 +220,55 @@ public class VentasController implements Formulario {
     @FXML private void mostrarHistorial() { abrirHistorial(null); }
     void abrirHistorial(Integer id) {
         cambiarPanel(true);
-        historial.clear();
-        txtBuscar.clear();
         try {
-            historial.addAll(ventaDAO.obtenerTodas());
-            historial.sort(Comparator.comparing(Venta::getFecha).thenComparingInt(Venta::getId).reversed());
+            historial = ventaDAO.obtenerTodas().stream()
+                    .sorted(Comparator.comparing(Venta::getFecha).thenComparingInt(Venta::getId).reversed())
+                    .map(EntradaHistorial::de).toList();
         } catch (SQLException e) {
+            historial = List.of();
             aviso("No se pudo leer el historial. Volvé a intentarlo.");
         }
-        filtrarHistorial();
-        if (id!=null) historial.stream().filter(v -> v.getId()==id).findFirst().ifPresent(v -> {
+        restablecerFiltros();
+        if (id != null) tblHistorial.getItems().stream().filter(v -> v.getId() == id).findFirst().ifPresent(v -> {
             tblHistorial.getSelectionModel().select(v);
             tblHistorial.scrollTo(v);
         });
     }
 
+    @FXML private void restablecerFiltros() {
+        ajustandoFiltros = true;
+        try {
+            txtBuscar.clear();
+            estadoHistorial.selectToggle(filtroTodas);
+        } finally {
+            ajustandoFiltros = false;
+        }
+        filtrarHistorial();
+    }
+
     private void filtrarHistorial() {
-        String q = SelectorVenta.normal(txtBuscar.getText()).replaceFirst("^#","");
-        tblHistorial.getItems().setAll(historial.stream().filter(v ->
-                SelectorVenta.normal(v.getNombreCliente()).contains(q) || Integer.toString(v.getId()).contains(q)).toList());
-        if (tblHistorial.getItems().isEmpty()) mostrarDetalle(null);
-        else tblHistorial.getSelectionModel().selectFirst();
+        if (ajustandoFiltros) return;
+        String q = SelectorVenta.normal(txtBuscar.getText());
+        var elegido = estadoHistorial.getSelectedToggle();
+        Estado filtro = elegido == null ? null : (Estado) elegido.getUserData();
+        var visibles = historial.stream().filter(f -> f.coincide(q, filtro))
+                .map(EntradaHistorial::venta).toList();
+        var seleccion = tblHistorial.getSelectionModel();
+        Venta anterior = seleccion.getSelectedItem();
+        tblHistorial.getItems().setAll(visibles);
+        int n = visibles.size();
+        histResultados.setText(n == 1 ? "1 venta" : n + " ventas");
+        limpiarHistorial.setDisable(txtBuscar.getText().isEmpty() && filtro == null);
+        sinVentas.setText(historial.isEmpty() ? "Todavía no hay ventas registradas."
+                : "No hay ventas que coincidan con los filtros.");
+        if (n == 0) {
+            seleccion.clearSelection();
+            mostrarDetalle(null);
+        } else {
+            Venta actual = anterior != null && visibles.contains(anterior) ? anterior : visibles.get(0);
+            seleccion.select(actual);
+            tblHistorial.scrollTo(actual);
+        }
     }
 
     private void mostrarDetalle(Venta v) {

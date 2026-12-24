@@ -170,7 +170,7 @@ final class PanelActualizaciones {
             if (fallo instanceof FileNotFoundException) {
                 estado("Sin publicación disponible", servicio.local()
                         ? "No se encontró la ficha de prueba. Revisá la carpeta «prueba»."
-                        : "No encontramos una versión publicada para esta instalación. Podés seguir trabajando.", INFO);
+                        : "Todavía no encontramos una actualización para esta instalación. Podés seguir trabajando.", INFO);
             } else if (fallo instanceof IOException) {
                 estado("No se pudo consultar", servicio.local()
                         ? "Revisá que la carpeta «prueba» y su contenido estén disponibles."

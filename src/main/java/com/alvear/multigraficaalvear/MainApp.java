@@ -29,7 +29,7 @@ public class MainApp extends Application {
             MainDashboardController menu = loader.getController();
             menu.configurarActualizaciones(actualizador);
             ventana.setTitle("Multigráfica Alvear" + (actualizador == null ? "" :
-                    " · " + actualizador.version() + (actualizador.demo() ? " · DEMO" : "")));
+                    " · " + actualizador.version() + (Actualizador.enCasa() ? " · PRUEBA EN CASA" : actualizador.demo() ? " · DEMO" : "")));
             ventana.getIcons().add(new Image(MainApp.class.getResource("images/logo.jpg").toExternalForm()));
             ventana.setScene(scene);
             ventana.setMinWidth(Math.min(940, pantalla.getWidth()));
