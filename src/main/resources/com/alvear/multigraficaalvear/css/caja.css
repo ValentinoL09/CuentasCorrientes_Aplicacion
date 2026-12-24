@@ -1,0 +1,62 @@
+.caja .contenido { -fx-spacing:18; }
+.caja .indicadores { -fx-hgap:18; }
+.caja .indicador { -fx-padding:12 21 17; -fx-spacing:4; -fx-min-height:133; }
+.caja .nombre-indicador { -fx-font-weight:bold; -fx-text-fill:#504862; }
+.caja .valor { -fx-font-weight:bold; -fx-font-size:30; }
+.caja .valor.monto-largo { -fx-font-size:22; }
+.caja .leyenda { -fx-text-fill:#655f78; -fx-font-size:13; -fx-graphic-text-gap:7; }
+.caja .destacado { -fx-background-color:#32194f; -fx-border-color:#32194f; }
+.caja .destacado .nombre-indicador, .caja .destacado .valor { -fx-text-fill:white; }
+.caja .destacado .leyenda { -fx-text-fill:#f0e8ff; }
+.caja .simbolo {
+    -fx-min-width:38; -fx-max-width:38; -fx-min-height:38; -fx-max-height:38;
+    -fx-background-color:#efe8ff; -fx-background-radius:11;
+}
+.caja .simbolo .trazo { -fx-stroke:#6435c6; -fx-stroke-width:1.8; }
+.caja .reloj { -fx-background-color:#fff1dc; }
+.caja .reloj .trazo { -fx-stroke:#bc630d; }
+.caja .destacado .simbolo { -fx-background-color:#49315f; }
+.caja .destacado .simbolo .trazo { -fx-stroke:white; }
+.caja .barra-caja { -fx-padding:14 19; }
+.caja .buscador { -fx-min-height:38; -fx-max-height:38; }
+.caja .buscador .text-field { -fx-font-size:13; }
+.caja .barra-caja .pestanas { -fx-padding:3; -fx-background-color:#f2eff8; }
+.caja .barra-caja .pestanas .button {
+    -fx-padding:0 12; -fx-font-size:12.5; -fx-min-height:30; -fx-pref-height:30; -fx-max-height:30;
+}
+.caja .pestanas .button:hover { -fx-background-color:#f9f7ff; -fx-text-fill:#5a28b4; }
+.caja .pestanas .button:activa .trazo { -fx-stroke:#6435c6; }
+.caja .table-view { -fx-padding:0; }
+.caja .table-cell.dato,.caja .column-header.dato .label { -fx-alignment:center-left; }
+.caja .table-row-cell:filled { -fx-cursor:hand; }
+.caja .table-row-cell:filled:hover, .caja .table-row-cell:filled:selected { -fx-background-color:#f4efff; }
+.caja .iniciales { -fx-background-radius:25; -fx-text-fill:-tinta; -fx-font-size:12; -fx-font-weight:bold; -fx-alignment:center; }
+.caja .tipo { -fx-font-size:12; -fx-font-weight:bold; -fx-background-radius:8; -fx-padding:5 9; -fx-graphic-text-gap:6; -fx-text-fill:-color; }
+.caja .tipo .punto { -fx-min-width:6; -fx-min-height:6; -fx-max-width:6; -fx-max-height:6; -fx-background-color:-color; -fx-background-radius:6; }
+.caja .venta-caja { -fx-background-color:#f0eaff; -color:#6932c3; }
+.caja .anterior { -fx-background-color:#e3f6f0; -color:#087463; }
+.caja .pago-caja { -fx-background-color:#e9efff; -color:#3452a6; }
+.caja .cobrado { -fx-font-weight:bold; -fx-text-fill:#047967; }
+.caja .sin-importe { -fx-text-fill:#a29ab2; }
+.caja .pie-caja {
+    -fx-padding:13 20; -fx-border-width:1 0 0 0; -fx-border-color:#e2deec;
+    -fx-background-color:#faf9fd; -fx-background-radius:0 0 16 16;
+}
+.caja:compacta .contenido { -fx-padding:15 18 18; -fx-spacing:14; }
+.caja:compacta .indicadores { -fx-hgap:12; }
+.caja:compacta .indicador { -fx-padding:9 13 13; -fx-min-height:118; }
+.caja:compacta .titulo { -fx-font-size:25; }
+.caja:compacta .valor { -fx-font-size:25; }
+.caja:compacta .valor.monto-largo { -fx-font-size:19; }
+.caja:compacta .leyenda { -fx-font-size:11.5; }
+.caja:compacta .pestanas .button { -fx-font-size:12; -fx-padding:0 10; }
+.caja:compacta .barra-caja .pestanas .button { -fx-padding:0 8; }
+.caja:compacta .barra-caja { -fx-padding:11 13; }
+.caja:compacta .barra-caja .subtitulo { -fx-font-size:16; }
+.caja:compacta .table-cell { -fx-font-size:12.5; }
+.caja:compacta .tipo { -fx-font-size:11; -fx-padding:5 6; }
+.caja:compacta .table-cell.izquierda,.caja:compacta .column-header.izquierda .label { -fx-padding:0 4 0 12; }
+.ventana-caja .ventas, .ventana-caja .scroll-pane, .ventana-caja .scroll-pane > .viewport { -fx-background-color:white; -fx-padding:0; }
+.ventana-caja .en-periodo .label { -fx-text-fill:#047967; }
+.ventana-caja .saldo-cierre { -fx-padding:13; -fx-background-color:#f1ebff; -fx-background-radius:11; }
+.ventana-caja .saldo-cierre .label { -fx-text-fill:#5a28b4; -fx-font-size:16; -fx-font-weight:bold; }

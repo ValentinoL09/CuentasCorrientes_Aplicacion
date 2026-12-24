@@ -1,229 +1,219 @@
 package com.alvear.multigraficaalvear.controllers;
 
 import com.alvear.multigraficaalvear.daos.CajaDAO;
-import com.itextpdf.text.BaseColor;
-import com.itextpdf.text.Document;
-import com.itextpdf.text.Element;
-import com.itextpdf.text.Font;
-import com.itextpdf.text.FontFactory;
-import com.itextpdf.text.Paragraph;
-import com.itextpdf.text.Phrase;
-import com.itextpdf.text.pdf.PdfPCell;
-import com.itextpdf.text.pdf.PdfPTable;
-import com.itextpdf.text.pdf.PdfWriter;
+import com.alvear.multigraficaalvear.daos.CajaDAO.*;
+import com.alvear.multigraficaalvear.actualizacion.Actualizador;
+import com.alvear.multigraficaalvear.reportes.ReporteCajaPdf;
+import com.itextpdf.text.DocumentException;
+import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
-import javafx.scene.control.Alert;
-import javafx.scene.control.DateCell;
-import javafx.scene.control.DatePicker;
-import javafx.scene.control.Label;
+import javafx.scene.control.*;
+import javafx.scene.layout.HBox;
+import javafx.stage.FileChooser;
+import javafx.stage.Window;
 
-import java.io.FileOutputStream;
-import java.time.LocalDate;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.SQLException;
-import java.util.Locale;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.function.BiFunction;
+
+import static com.alvear.multigraficaalvear.controllers.ComponentesInicio.dinero;
+import static com.alvear.multigraficaalvear.controllers.EstiloCuentas.FECHA;
 
 public class CajaDiariaController {
+    @FXML private ScrollPane vista;
+    @FXML private Button hoy, ayer, semana, mes, personalizado, btnPDF;
+    @FXML private Button todos, ventas, cobros, anteriores, limpiar;
+    @FXML private Label lblVentasTotales, lblTotalACobrar, lblTotalCobrado, rango;
+    @FXML private Label leyendaPendiente, cobroPropio, cobroAnterior, cantidad, ayuda, tituloPie, subtotal;
+    @FXML private TableView<Movimiento> movimientos;
+    @FXML private HBox buscador;
+    @FXML private TextField buscar;
 
-    @FXML private DatePicker dpFechaInicio;
-    @FXML private DatePicker dpFechaFin;
-    
-    @FXML private Label lblVentasTotales; 
-    @FXML private Label lblTotalACobrar;   
-    @FXML private Label lblTotalCobrado;   
-
+    private static final PseudoClass ACTIVA = PseudoClass.getPseudoClass("activa");
     private final CajaDAO caja = new CajaDAO();
+    private List<Fila> filas = List.of();
+    private Filtro filtro = Filtro.TODOS;
+    private enum Periodo { HOY, AYER, SEMANA, MES, OTRO }
+    private enum Filtro { TODOS, VENTAS, COBROS, ANTERIORES }
 
-    // =========================================================================
-    // PERSISTENCIA DE SESIÓN
-    // Guardamos las fechas estáticamente para que no se borren al cambiar de pestaña
-    // =========================================================================
-    private static LocalDate sesionFechaInicio = LocalDate.now();
-    private static LocalDate sesionFechaFin = LocalDate.now();
+    // Se conserva la selección al ir al menú. Los atajos relativos se resuelven al volver.
+    private static Periodo seleccion = Periodo.HOY;
+    private static LocalDate inicio, fin;
+    private static Path ultimaCarpetaPdf;
 
-    @FXML
-    public void initialize() {
-        // 1. Bloqueamos el teclado para que no puedan escribir fechas inválidas a mano
-        dpFechaInicio.setEditable(false);
-        dpFechaFin.setEditable(false);
+    private record Fila(Movimiento movimiento, String indice) {
+        Fila(Movimiento m) {
+            this(m, "#" + m.venta().id() + "\n" + SelectorVenta.normal(m.venta().cliente())
+                    + "\n" + SelectorVenta.normal(m.venta().detalle()));
+        }
 
-        // 2. Aplicamos las reglas de negocio (no fechas futuras, no desfasajes)
-        configurarRestriccionesFechas();
-
-        // 3. Restauramos las fechas que el usuario había elegido antes de cambiar de pestaña
-        dpFechaInicio.setValue(sesionFechaInicio);
-        dpFechaFin.setValue(sesionFechaFin);
-
-        // 4. Forzamos un recálculo. Esto es clave: si el usuario hizo una venta en otra 
-        // pestaña y volvió a la Caja, los números se van a actualizar solos al instante.
-        calcularCaja(sesionFechaInicio, sesionFechaFin);
+        boolean coincide(String texto, Filtro filtro) {
+            return indice.contains(texto) && switch (filtro) {
+                case TODOS -> true;
+                case VENTAS -> movimiento.tipo() == Tipo.VENTA;
+                case COBROS -> movimiento.cobrado() > 0;
+                case ANTERIORES -> movimiento.tipo() == Tipo.ANTERIOR;
+            };
+        }
     }
 
-    private void configurarRestriccionesFechas() {
-        // RESTRICCIONES: FECHA DE INICIO
-        dpFechaInicio.setDayCellFactory(picker -> new DateCell() {
-            @Override
-            public void updateItem(LocalDate date, boolean empty) {
-                super.updateItem(date, empty);
-                if (empty || date == null) {
-                    setDisable(true);
-                    return;
-                }
-                
-                LocalDate fechaFin = dpFechaFin.getValue();
-                
-                // Regla: No puede ser en el futuro || No puede ser mayor a la Fecha Fin
-                if (date.isAfter(LocalDate.now()) || (fechaFin != null && date.isAfter(fechaFin))) {
-                    setDisable(true);
-                    setStyle("-fx-background-color: #ffcdd2;"); // Rojo pastel
-                } else {
-                    setDisable(false);
-                    setStyle(""); // IMPORTANTE: Limpiar el color si la celda se recicla
-                }
-            }
+    @FXML private void initialize() {
+        EstiloCaja.tabla(movimientos, venta -> EstiloCaja.detalle(vista, venta, inicio, fin));
+        buscador.getChildren().add(0, EstiloVentas.trazo("buscar"));
+        buscar.focusedProperty().addListener((o, antes, ahora) ->
+                buscador.pseudoClassStateChanged(PseudoClass.getPseudoClass("activo"), ahora));
+        buscar.textProperty().addListener((o, antes, ahora) -> filtrar());
+        vista.widthProperty().addListener((o, antes, ancho) -> {
+            boolean chica = ancho.doubleValue() < 1120;
+            vista.pseudoClassStateChanged(PseudoClass.getPseudoClass("compacta"), chica);
+            buscar.setPromptText(chica ? "Buscar movimientos" : "Cliente, detalle o n.º de venta");
         });
+        hoy.setOnAction(e -> elegir(Periodo.HOY));
+        ayer.setOnAction(e -> elegir(Periodo.AYER));
+        semana.setOnAction(e -> elegir(Periodo.SEMANA));
+        mes.setOnAction(e -> elegir(Periodo.MES));
+        todos.setOnAction(e -> cambiar(Filtro.TODOS));
+        ventas.setOnAction(e -> cambiar(Filtro.VENTAS));
+        cobros.setOnAction(e -> cambiar(Filtro.COBROS));
+        anteriores.setOnAction(e -> cambiar(Filtro.ANTERIORES));
+        elegir(seleccion);
+    }
 
-        // RESTRICCIONES: FECHA DE FIN
-        dpFechaFin.setDayCellFactory(picker -> new DateCell() {
-            @Override
-            public void updateItem(LocalDate date, boolean empty) {
-                super.updateItem(date, empty);
-                if (empty || date == null) {
-                    setDisable(true);
-                    return;
-                }
-                
-                LocalDate fechaInicio = dpFechaInicio.getValue();
-                
-                // Regla: No puede ser en el futuro || No puede ser menor a la Fecha Inicio
-                if (date.isAfter(LocalDate.now()) || (fechaInicio != null && date.isBefore(fechaInicio))) {
-                    setDisable(true);
-                    setStyle("-fx-background-color: #ffcdd2;"); 
-                } else {
-                    setDisable(false);
-                    setStyle("");
-                }
-            }
+    @FXML private void elegirPeriodo() {
+        EstiloCaja.periodo(vista, inicio, fin).ifPresent(r -> {
+            inicio = r.desde();
+            fin = r.hasta();
+            elegir(Periodo.OTRO);
         });
     }
 
-    @FXML
-    private void calcularCajaDesdeBoton() {
-        calcularCaja(dpFechaInicio.getValue(), dpFechaFin.getValue());
+    private void elegir(Periodo periodo) {
+        LocalDate dia = LocalDate.now();
+        switch (periodo) {
+            case HOY -> inicio = fin = dia;
+            case AYER -> inicio = fin = dia.minusDays(1);
+            case SEMANA -> { inicio = dia.with(DayOfWeek.MONDAY); fin = dia; }
+            case MES -> { inicio = dia.withDayOfMonth(1); fin = dia; }
+            case OTRO -> { /* Fechas fijas del selector. */ }
+        }
+        seleccion = periodo;
+        hoy.pseudoClassStateChanged(ACTIVA, periodo == Periodo.HOY);
+        ayer.pseudoClassStateChanged(ACTIVA, periodo == Periodo.AYER);
+        semana.pseudoClassStateChanged(ACTIVA, periodo == Periodo.SEMANA);
+        mes.pseudoClassStateChanged(ACTIVA, periodo == Periodo.MES);
+        personalizado.pseudoClassStateChanged(ACTIVA, periodo == Periodo.OTRO);
+        limpiarFiltros();
+        cargar();
     }
 
-    private String formatear(double valor) {
-        return String.format(Locale.forLanguageTag("es-AR"), "%,.2f", valor);
-    }
-
-    private CajaDAO.Resumen calcularCaja(LocalDate inicio, LocalDate fin) {
+    private Cierre cargar() {
         try {
-            CajaDAO.Resumen resumen = caja.calcular(inicio, fin);
-            sesionFechaInicio = inicio;
-            sesionFechaFin = fin;
-            lblVentasTotales.setText(formatear(resumen.ventas()));
-            lblTotalACobrar.setText(formatear(resumen.pendiente()));
-            lblTotalCobrado.setText(formatear(resumen.cobrado()));
-            return resumen;
+            Cierre cierre = caja.consultar(inicio, fin);
+            filas = cierre.movimientos().stream().map(Fila::new).toList();
+            String fechas = inicio.equals(fin) ? FECHA.format(fin) : FECHA.format(inicio) + " al " + FECHA.format(fin);
+            String cuando = switch (seleccion) {
+                case HOY -> "de hoy";
+                case AYER -> "de ayer";
+                default -> inicio.equals(fin) ? "del día" : "del período";
+            };
+            EstiloCaja.valor(lblVentasTotales, cierre.vendido());
+            EstiloCaja.valor(lblTotalACobrar, cierre.pendiente());
+            EstiloCaja.valor(lblTotalCobrado, cierre.cobrado());
+            rango.setText(cierre.cantidad() + (cierre.cantidad() == 1 ? " venta · " : " ventas · ") + fechas);
+            rango.setTooltip(new Tooltip(rango.getText()));
+            leyendaPendiente.setText("De las ventas " + cuando);
+            cobroPropio.setText(dinero(cierre.propio()) + " " + cuando);
+            cobroAnterior.setText(dinero(cierre.anteriores()) + " de ventas anteriores");
+            btnPDF.setDisable(false);
+            filtrar();
+            return cierre;
         } catch (SQLException | IllegalArgumentException e) {
-            lblVentasTotales.setText("—");
-            lblTotalACobrar.setText("—");
-            lblTotalCobrado.setText("—");
+            filas = List.of();
+            for (var l : List.of(lblVentasTotales, lblTotalACobrar, lblTotalCobrado, rango, leyendaPendiente,
+                    cobroPropio, cobroAnterior)) {
+                l.setText("—");
+                l.setTooltip(null);
+            }
+            btnPDF.setDisable(true);
+            filtrar();
             new Alert(Alert.AlertType.ERROR, "No se pudo calcular el cierre. " + e.getMessage()).showAndWait();
             return null;
         }
     }
 
-    @FXML
-    private void exportarPDF() {
-        LocalDate inicio = dpFechaInicio.getValue();
-        LocalDate fin = dpFechaFin.getValue();
-        CajaDAO.Resumen resumen = calcularCaja(inicio, fin);
-        if (resumen == null) return;
+    @FXML private void limpiarFiltros() {
+        buscar.clear();
+        cambiar(Filtro.TODOS);
+    }
+
+    private void cambiar(Filtro nuevo) {
+        filtro = nuevo;
+        todos.pseudoClassStateChanged(ACTIVA, filtro == Filtro.TODOS);
+        ventas.pseudoClassStateChanged(ACTIVA, filtro == Filtro.VENTAS);
+        cobros.pseudoClassStateChanged(ACTIVA, filtro == Filtro.COBROS);
+        anteriores.pseudoClassStateChanged(ACTIVA, filtro == Filtro.ANTERIORES);
+        filtrar();
+    }
+
+    private void filtrar() {
+        String texto = SelectorVenta.normal(buscar.getText());
+        boolean filtrado = !texto.isEmpty() || filtro != Filtro.TODOS;
+        var visibles = filas.stream().filter(f -> f.coincide(texto, filtro)).map(Fila::movimiento).toList();
+        movimientos.getSelectionModel().clearSelection();
+        movimientos.getItems().setAll(visibles);
+        if (!visibles.isEmpty()) movimientos.scrollTo(0);
+        String vacia = btnPDF.isDisabled() ? "No se pudo calcular el cierre. Volvé a elegir el período."
+                : filtrado ? "Sin coincidencias. Probá con otro filtro." : "No hay movimientos en este período.";
+        movimientos.setPlaceholder(new Label(vacia));
+        cantidad.setText(Integer.toString(visibles.size()));
+        limpiar.setManaged(filtrado);
+        limpiar.setVisible(filtrado);
+        ayuda.setManaged(!filtrado);
+        ayuda.setVisible(!filtrado);
+        tituloPie.setText(filtrado ? "Cobrado en las filas visibles" : "Total cobrado");
+        subtotal.setText(btnPDF.isDisabled() ? "—" : dinero(visibles.stream().mapToLong(Movimiento::cobrado).sum()));
+    }
+
+    @FXML private void exportarPDF() {
+        exportarCon(FileChooser::showSaveDialog);
+    }
+
+    void exportarCon(BiFunction<FileChooser, Window, File> elegir) {
+        Window ventana = vista.getScene().getWindow();
         try {
-            String fechaInicio = inicio.toString();
-            String fechaFin = fin.toString();
-            String nombreArchivo = "Reporte_Caja_" + fechaInicio + "_al_" + fechaFin + ".pdf";
+            var selector = new FileChooser();
+            selector.setTitle("Guardar informe de caja");
+            selector.getExtensionFilters().add(new FileChooser.ExtensionFilter("Documento PDF (*.pdf)", "*.pdf"));
+            if (ultimaCarpetaPdf != null) {
+                if (Files.isDirectory(ultimaCarpetaPdf)) selector.setInitialDirectory(ultimaCarpetaPdf.toFile());
+                else ultimaCarpetaPdf = null; // Por ejemplo, se desconectó un pendrive.
+            }
+            selector.setInitialFileName(ReporteCajaPdf.nombreSugerido(ultimaCarpetaPdf, inicio, fin));
+            File archivo = elegir.apply(selector, ventana);
+            if (archivo == null) return;
 
-            Document document = new Document();
-            PdfWriter.getInstance(document, new FileOutputStream(nombreArchivo));
-            document.open();
-
-            Font fuenteTitulo = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 22, BaseColor.BLACK);
-            Font fuenteSubtitulo = FontFactory.getFont(FontFactory.HELVETICA, 12, BaseColor.DARK_GRAY);
-            Font fuenteTablaHeader = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12, BaseColor.WHITE);
-            Font fuenteTablaBody = FontFactory.getFont(FontFactory.HELVETICA, 12, BaseColor.BLACK);
-            Font fuenteDestacada = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 14, new BaseColor(39, 174, 96)); // Verde
-
-            Paragraph titulo = new Paragraph("Reporte de Cierre de Caja", fuenteTitulo);
-            titulo.setAlignment(Element.ALIGN_CENTER);
-            titulo.setSpacingAfter(10);
-            document.add(titulo);
-
-            Paragraph fechas = new Paragraph("Período: " + fechaInicio + " hasta " + fechaFin, fuenteSubtitulo);
-            fechas.setAlignment(Element.ALIGN_CENTER);
-            fechas.setSpacingAfter(30);
-            document.add(fechas);
-
-            PdfPTable tabla = new PdfPTable(2);
-            tabla.setWidthPercentage(80);
-            tabla.setWidths(new float[]{2f, 1f});
-
-            BaseColor colorMorado = new BaseColor(138, 43, 226);
-            
-            PdfPCell celdaHeader1 = new PdfPCell(new Phrase("Concepto", fuenteTablaHeader));
-            celdaHeader1.setBackgroundColor(colorMorado);
-            celdaHeader1.setHorizontalAlignment(Element.ALIGN_CENTER);
-            celdaHeader1.setPadding(10);
-            tabla.addCell(celdaHeader1);
-
-            PdfPCell celdaHeader2 = new PdfPCell(new Phrase("Monto", fuenteTablaHeader));
-            celdaHeader2.setBackgroundColor(colorMorado);
-            celdaHeader2.setHorizontalAlignment(Element.ALIGN_CENTER);
-            celdaHeader2.setPadding(10);
-            tabla.addCell(celdaHeader2);
-
-            PdfPCell celdaF1 = new PdfPCell(new Phrase("Ventas Totales", fuenteTablaBody));
-            celdaF1.setPadding(10);
-            tabla.addCell(celdaF1);
-            PdfPCell celdaF1V = new PdfPCell(new Phrase("$ " + formatear(resumen.ventas()), fuenteTablaBody));
-            celdaF1V.setHorizontalAlignment(Element.ALIGN_RIGHT);
-            celdaF1V.setPadding(10);
-            tabla.addCell(celdaF1V);
-
-            PdfPCell celdaF2 = new PdfPCell(new Phrase("Pendiente al cierre de las ventas del período", fuenteTablaBody));
-            celdaF2.setPadding(10);
-            tabla.addCell(celdaF2);
-            PdfPCell celdaF2V = new PdfPCell(new Phrase("$ " + formatear(resumen.pendiente()), fuenteTablaBody));
-            celdaF2V.setHorizontalAlignment(Element.ALIGN_RIGHT);
-            celdaF2V.setPadding(10);
-            tabla.addCell(celdaF2V);
-
-            PdfPCell celdaF3 = new PdfPCell(new Phrase("TOTAL COBRADO", fuenteDestacada));
-            celdaF3.setHorizontalAlignment(Element.ALIGN_RIGHT);
-            celdaF3.setPadding(15);
-            tabla.addCell(celdaF3);
-            PdfPCell celdaF3V = new PdfPCell(new Phrase("$ " + formatear(resumen.cobrado()), fuenteDestacada));
-            celdaF3V.setHorizontalAlignment(Element.ALIGN_RIGHT);
-            celdaF3V.setPadding(15);
-            tabla.addCell(celdaF3V);
-
-            document.add(tabla);
-
-            Paragraph emision = new Paragraph("\n\nReporte generado el: " + LocalDate.now().toString(), fuenteSubtitulo);
-            emision.setAlignment(Element.ALIGN_RIGHT);
-            document.add(emision);
-
-            document.close();
-
-            Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            alert.setTitle("PDF Generado exitosamente");
-            alert.setHeaderText(null);
-            alert.setContentText("El reporte se ha guardado correctamente como:\n" + nombreArchivo);
-            alert.showAndWait();
-
-        } catch (Exception e) {
-            e.printStackTrace();
-            new Alert(Alert.AlertType.ERROR, "No se pudo guardar el PDF. Compruebe que el archivo esté cerrado y que tenga permisos de escritura.").showAndWait();
+            Cierre cierre = cargar();
+            if (cierre == null) return;
+            Path pdf = ReporteCajaPdf.guardarEn(archivo.toPath(), inicio, fin, cierre, Actualizador.enCasa());
+            ultimaCarpetaPdf = pdf.getParent();
+            Alert aviso = new Alert(Alert.AlertType.INFORMATION);
+            aviso.initOwner(ventana);
+            aviso.setTitle("Caja diaria");
+            aviso.setHeaderText("Se guardó el informe del período completo");
+            aviso.setContentText(pdf.toString());
+            aviso.setResizable(true);
+            aviso.showAndWait();
+        } catch (IOException | DocumentException | IllegalArgumentException | SecurityException e) {
+            var aviso = new Alert(Alert.AlertType.ERROR,
+                    "No se pudo guardar el informe. Revisá el nombre y la carpeta elegida.\n" + e.getMessage());
+            aviso.initOwner(ventana);
+            aviso.showAndWait();
         }
     }
 }
