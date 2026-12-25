@@ -1,0 +1,104 @@
+.servicios .ajustar { -fx-background-color:#f6f1ff; -fx-border-color:#e2d6f7; -fx-text-fill:#6032bd; }
+.servicios .ajustar:hover { -fx-background-color:#ebe2ff; }
+.servicios .ajustar .trazo, .servicios .enlace .trazo { -fx-stroke:#6334bf; }
+.servicios .cuerpo { -fx-spacing:12; -fx-padding:23 25 16; }
+.servicios .precio-uso { -fx-spacing:26; }
+.servicios .franja { -fx-background-color:linear-gradient(to right,#30174d,#492777); -fx-padding:21 24; }
+.servicios .placa {
+    -fx-min-width:48; -fx-min-height:48; -fx-max-width:48; -fx-max-height:48;
+    -fx-background-color:#ffffff22; -fx-background-radius:13;
+}
+.servicios .placa .dibujo .trazo { -fx-stroke:white; -fx-scale-x:1.15; -fx-scale-y:1.15; }
+.servicios .placa .dibujo { -fx-background-color:transparent; }
+.servicios .cantidad .button:hover { -fx-background-color:#f0e9ff; }
+.servicios .cantidad .text-field { -fx-alignment:center; }
+.servicios .balance .importe { -fx-font-size:21; }
+.servicios .pie-ficha { -fx-padding:14 0 0; -fx-border-width:1 0 0; -fx-border-color:#e5e0f1; }
+.servicios #btnEditar { -fx-min-height:37; -fx-max-height:37; -fx-font-size:13; }
+.servicios #listaServicios .list-cell:filled {
+    -fx-padding:0 16; -fx-cell-size:69; -fx-cursor:hand;
+}
+.servicios #listaServicios .list-cell:filled:hover { -fx-background-color:#f7f4ff; }
+.servicios #listaServicios .list-cell:filled:selected {
+    -fx-background-color:#f2ecff; -fx-border-width:1 0 0 4; -fx-border-color:#edeaf3 transparent transparent #6435c6;
+    -fx-padding:0 16 0 12;
+}
+.servicios #listaServicios .list-cell:selected .negrita,
+.servicios #listaServicios .list-cell:selected .precio-lista { -fx-text-fill:#6435c6; }
+.servicios #listaServicios .negrita, .servicios #listaServicios .precio-lista { -fx-font-size:13.5; -fx-text-fill:#251e37; }
+.servicios .cotizacion { -fx-text-fill:#994908; -fx-padding:5 9; -fx-background-color:#fff0df;
+    -fx-background-radius:8; -fx-font-size:12; -fx-font-weight:bold; }
+.servicios:lote #listaServicios .list-cell:filled { -fx-cell-size:63; }
+.servicios:lote #listaServicios .list-cell:filled:selected { -fx-padding:0 16; -fx-background-color:white;
+    -fx-border-width:1 0 0; -fx-border-color:#edeaf3; }
+.servicios:lote #listaServicios .list-cell:filled:marcada { -fx-background-color:#f7f4ff; }
+.servicios:lote #listaServicios .list-cell:filled:hover { -fx-background-color:#f0ebfe; }
+.servicios .cabecera { -fx-padding:10 18 10 16; -fx-background-color:#faf9fd; -fx-border-width:1 0 0; -fx-border-color:#edeaf3; }
+.servicios .col-importe { -fx-pref-width:136; -fx-min-width:136; -fx-max-width:136; -fx-alignment:center-right; }
+.servicios .lote { -fx-padding:20 21 12; -fx-spacing:10; }
+.servicios .lote .tasa { -fx-padding:0 5; -fx-font-size:13; -fx-min-width:52; -fx-pref-width:52; -fx-min-height:41; -fx-max-height:41; }
+.servicios .lote .tasa:activa, .servicios .tasa:hover { -fx-background-color:#efe8fe; -fx-border-color:#b395ef; -fx-text-fill:#6234bf; }
+.servicios .muestra { -fx-spacing:8; -fx-padding:15; -fx-min-height:84; }
+.servicios #comparacion { -fx-font-size:15; }
+.servicios .lote .buscador { -fx-padding:0 10; }
+.servicios .lote .text-field { -fx-font-weight:bold; -fx-font-size:15; }
+.servicios #btnVaciar { -fx-font-size:12; }
+.servicios:estrecha .contenido { -fx-padding:12 16; }
+.servicios:estrecha .cuerpo { -fx-padding:14 16 10; }
+.servicios:estrecha .accion-venta { -fx-padding:0 10; -fx-font-size:13; }
+.servicios:estrecha #listaServicios .list-cell:filled { -fx-padding:0 10; }
+.servicios:estrecha #listaServicios .negrita, .servicios:estrecha #listaServicios .precio-lista { -fx-font-size:12.5; }
+.servicios:estrecha .precio-uso { -fx-spacing:12; }
+.servicios:estrecha .col-importe { -fx-pref-width:105; -fx-min-width:105; -fx-max-width:105; }
+.servicios:estrecha .cabecera { -fx-padding:10 14 10 10; }
+.servicios:estrecha .lote .tasa { -fx-padding:0 3; -fx-min-width:46; -fx-pref-width:46; }
+.servicios:compacta .franja { -fx-padding:12 17; }
+.servicios:compacta .cuerpo { -fx-spacing:6; -fx-padding:12 17 10; }
+.servicios:compacta .pie-ficha { -fx-padding:7 0 0; }
+.servicios:compacta .balance { -fx-padding:9 13; }
+.servicios:compacta #listaServicios .list-cell:filled { -fx-cell-size:59; }
+.servicios:compacta .venta-reciente { -fx-min-height:32; }
+.servicios:compacta .muestra { -fx-min-height:68; -fx-spacing:6; }
+.servicios:compacta .lote { -fx-spacing:6; }
+.servicios:compacta .placa { -fx-min-width:40; -fx-max-width:40; -fx-min-height:40; -fx-max-height:40; }
+.dialogo-cliente .combo-box .text-field { -fx-background-color:transparent; -fx-padding:0; }
+.dialogo-cliente .combo-box .arrow-button { -fx-padding:0 0 0 7; -fx-background-color:transparent; }
+.dialogo-cliente .combo-box .arrow { -fx-background-color:#6435c6; }
+.dialogo-cliente .combo-box-popup .list-cell { -fx-background-color:white; -fx-text-fill:#251e37; -fx-padding:9; }
+.dialogo-cliente .combo-box-popup .list-cell:filled:hover { -fx-background-color:#eee6ff; }
+.dialogo-cliente .filas-servicios, .dialogo-cliente .filas-servicios .viewport { -fx-background-color:white; -fx-padding:0; }
+.dialogo-cliente .fila-precio { -fx-border-color:#edeaf3; -fx-border-width:1 0 0; -fx-padding:0 5; }
+.servicios #listaServicios .scroll-bar:vertical {
+    -fx-background-color:white; -fx-pref-width:10; -fx-padding:1;
+}
+.servicios #listaServicios .scroll-bar:vertical .track { -fx-background-color:transparent; -fx-border-color:transparent; }
+.servicios #listaServicios .scroll-bar:vertical .thumb {
+    -fx-background-color:#dbd3ed; -fx-background-radius:8; -fx-background-insets:1;
+}
+.servicios #listaServicios .scroll-bar:vertical .thumb:hover { -fx-background-color:#ad94e6; }
+.servicios #listaServicios .scroll-bar:vertical .increment-button,
+.servicios #listaServicios .scroll-bar:vertical .decrement-button { -fx-padding:0; -fx-background-color:transparent; }
+.servicios #listaServicios .scroll-bar:vertical .increment-arrow,
+.servicios #listaServicios .scroll-bar:vertical .decrement-arrow { -fx-shape:""; -fx-padding:0; }
+.dialogo-cliente .selector-icono {
+    -fx-padding:10 13; -fx-background-color:#f8f6ff; -fx-background-radius:11;
+    -fx-border-color:#e6dffa; -fx-border-radius:11;
+}
+.dialogo-cliente .selector-icono .volver-auto,
+.dialogo-cliente .selector-icono .limpiar {
+    -fx-font-size:13; -fx-font-weight:bold; -fx-text-fill:#6232bf;
+    -fx-min-height:36; -fx-pref-height:36; -fx-max-height:36; -fx-padding:0 13;
+}
+.dialogo-cliente .selector-icono .volver-auto:hover { -fx-background-color:#eae2ff; }
+.dialogo-cliente .opcion-icono {
+    -fx-graphic-text-gap:6; -fx-min-height:74; -fx-padding:5 0;
+    -fx-border-color:#e7e3f2; -fx-background-color:white;
+    -fx-font-size:12; -fx-font-weight:normal; -fx-text-fill:#433a56;
+}
+.dialogo-cliente .opcion-icono:hover { -fx-background-color:#f6f3ff; -fx-border-color:#b49bf4; }
+.dialogo-cliente .opcion-icono.icono-actual {
+    -fx-background-color:#f2edff; -fx-border-color:#6635cf; -fx-border-width:1.5;
+    -fx-text-fill:#6130bf; -fx-font-weight:bold;
+}
+.dialogo-cliente .button .dibujo .trazo { -fx-stroke:-tinta; }
+.dialogo-cliente #btnSugerido { -fx-font-size:13; -fx-padding:0 13 0 5; }

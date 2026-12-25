@@ -89,7 +89,6 @@ public class DatabaseInitializer {
                     ")";
             stmt.execute(createAuditoriaTable);
 
-            // AGREGAMOS detalle TEXT a la creación original
             String createServiciosTable = "CREATE TABLE IF NOT EXISTS servicios (" +
                     "id INTEGER PRIMARY KEY AUTOINCREMENT," +
                     "nombre TEXT NOT NULL," +
@@ -103,6 +102,11 @@ public class DatabaseInitializer {
                 stmt.execute("ALTER TABLE servicios ADD COLUMN detalle TEXT");
             }
 
+            // NULL mantiene la sugerencia automática, incluso para los servicios anteriores.
+            if (!tieneColumna(stmt, "servicios", "icono")) {
+                stmt.execute("ALTER TABLE servicios ADD COLUMN icono TEXT");
+            }
+
             String createDetalleVentasTable = "CREATE TABLE IF NOT EXISTS detalle_ventas (" +
                     "id INTEGER PRIMARY KEY AUTOINCREMENT," +
                     "venta_id INTEGER NOT NULL," +
@@ -113,6 +117,26 @@ public class DatabaseInitializer {
                     "FOREIGN KEY (servicio_id) REFERENCES servicios(id)" +
                     ")";
             stmt.execute(createDetalleVentasTable);
+
+            // Las ventas anteriores solo conocen el nombre que tiene el servicio al migrar.
+            if (!tieneColumna(stmt, "detalle_ventas", "nombre_servicio")) {
+                stmt.execute("ALTER TABLE detalle_ventas ADD COLUMN nombre_servicio TEXT");
+                stmt.execute("""
+                        UPDATE detalle_ventas
+                           SET nombre_servicio = (SELECT nombre FROM servicios WHERE id = detalle_ventas.servicio_id)
+                        """);
+            }
+            // También cubre las ventas que se carguen con una versión anterior tras una reversión.
+            stmt.execute("""
+                    CREATE TRIGGER IF NOT EXISTS guardar_nombre_servicio
+                    AFTER INSERT ON detalle_ventas WHEN NEW.nombre_servicio IS NULL
+                    BEGIN
+                        UPDATE detalle_ventas SET nombre_servicio =
+                            (SELECT nombre FROM servicios WHERE id = NEW.servicio_id)
+                        WHERE id = NEW.id;
+                    END
+                    """);
+            stmt.execute("CREATE INDEX IF NOT EXISTS detalle_por_servicio ON detalle_ventas(servicio_id, venta_id)");
 
             if (!tieneColumna(stmt, "ventas", "detalle")) {
                 stmt.execute("ALTER TABLE ventas ADD COLUMN detalle TEXT");

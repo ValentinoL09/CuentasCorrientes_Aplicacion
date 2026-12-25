@@ -148,7 +148,7 @@ public class MainDashboardController {
         if (pagoEnCurso() && !confirmarDescarte("Hay un pago sin registrar.", "Volver y descartar")) return;
         cargar("Clientes", true, this::prepararClientes);
     }
-    @FXML private void mostrarServicios() { abrir("Servicios", true, c -> {}); }
+    @FXML private void mostrarServicios() { abrir("Servicios", true, c -> ((ServiciosController) c).abrir()); }
     @FXML private void mostrarCaja() { abrir("CajaDiaria", false, c -> {}); }
     @FXML private void mostrarVentas() { abrir("Ventas", true, c -> ((VentasController) c).mostrarNuevaVenta()); }
     @FXML private void mostrarCuentas() { abrir("CuentasCorrientes", false, c -> {}); }

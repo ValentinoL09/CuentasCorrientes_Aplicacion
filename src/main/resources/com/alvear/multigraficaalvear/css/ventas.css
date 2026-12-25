@@ -155,7 +155,9 @@
     -fx-font-size:12; -fx-font-weight:bold; -fx-alignment:center; }
 .ventas .campo .buscador .iniciales,.ventas .buscador .dibujo { -fx-min-width:27; -fx-max-width:27; -fx-min-height:27;
     -fx-max-height:27; -fx-font-size:10.5; }
-.dibujo .trazo { -fx-stroke:-tinta; }
+.dibujo .trazo { -fx-stroke:-tinta; -fx-stroke-width:1.75; -fx-scale-x:.9; -fx-scale-y:.9; }
+.ventas .buscador .dibujo .trazo { -fx-stroke:-tinta; -fx-scale-x:.77; -fx-scale-y:.77; }
+.dibujo.general { -fx-background-color:#eeedf5; -tinta:#615777; }
 .tono0 { -fx-background-color:#efe8ff; -tinta:#6a35bf; }
 .tono1 { -fx-background-color:#e4f5f1; -tinta:#107466; }
 .tono2 { -fx-background-color:#fff0df; -tinta:#ab5917; }

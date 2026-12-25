@@ -30,10 +30,6 @@ final class EstiloVentas {
             case "limpiar" -> "M3 14L1 12L11 2L16 7L9 14H3 M5 8L10 13 M9 14H16";
             case "ok" -> "M1 8L6 13L15 3";
             case "historial" -> "M1 2V7H6 M1 7A7 7 0 1 1 2 12 M8 4V8L11 10";
-            case "etiqueta" -> "M1 1H8L16 9L9 16L1 8Z M6 5A1 1 0 1 1 4 5A1 1 0 1 1 6 5";
-            case "vinilo" -> "M16 8A7.5 7.5 0 1 0 8 16Q13 16 16 8L10 8Q8 8 8 10V16";
-            case "vidrio" -> "M1 15V2H16V15H1 M8.5 2V15 M3 8L6 5 M11 10L14 7";
-            case "cartel" -> "M1 2H17V12H1Z M6 16H12 M9 12V16 M5 5H13 M5 8H10";
             default -> "M1 2H17V15H1Z M1 13L6 8L10 12L13 9L17 13 M12 6H13";
         });
         svg.getStyleClass().add("trazo");
@@ -65,15 +61,8 @@ final class EstiloVentas {
         return icono;
     }
 
-    static Node dibujo(String nombre, String categoria) {
-        String s = SelectorVenta.normal(nombre + " " + categoria);
-        int tipo = s.contains("vidriera") ? 1 : s.contains("etiqueta") ? 2 :
-                s.contains("cartel ") && !s.contains("lona") ? 3 :
-                s.contains("calcoman") || s.contains("vinilo") ? 4 : 0;
-        String[] iconos = {"imagen","vidrio","etiqueta","cartel","vinilo"};
-        var caja = new StackPane(trazo(iconos[tipo]));
-        caja.getStyleClass().addAll("dibujo","tono" + tipo);
-        return caja;
+    static Node dibujo(Servicio s) {
+        return IconoServicio.resolver(s.getIcono(), s.getNombre(), s.getCategoria()).dibujo();
     }
 
     static HBox descripcion(Node icono, String nombre, String categoria) {
@@ -92,8 +81,8 @@ final class EstiloVentas {
     }
 
     static Node servicio(Servicio s) {
-        var fila = descripcion(dibujo(s.getNombre(), s.getCategoria()),s.getNombre(),s.getCategoria());
-        fila.getChildren().add(texto(dinero(Importes.centavos(s.getPrecioSugerido())),"precio-lista"));
+        var fila = descripcion(dibujo(s),s.getNombre(),s.getCategoria());
+        fila.getChildren().add(texto(s.getPrecioSugerido() > 0 ? dinero(Importes.centavos(s.getPrecioSugerido())) : "A cotizar", "precio-lista"));
         return fila;
     }
 

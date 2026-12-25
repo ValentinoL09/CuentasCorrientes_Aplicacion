@@ -6,6 +6,7 @@ public class Servicio {
     private String nombre;
     private String categoria;
     private double precioSugerido;
+    private String icono;
 
     public Servicio() {
     }
@@ -17,10 +18,19 @@ public class Servicio {
     }
 
     public Servicio(int id, String nombre, String categoria, double precioSugerido) {
+        this(id, nombre, categoria, precioSugerido, null);
+    }
+
+    public Servicio(int id, String nombre, String categoria, double precioSugerido, String icono) {
         this.id = id;
+        this.icono = icono;
         this.nombre = nombre;
         this.categoria = categoria;
         this.precioSugerido = precioSugerido;
+    }
+
+    public String getIcono() {
+        return icono;
     }
 
     public int getId() {

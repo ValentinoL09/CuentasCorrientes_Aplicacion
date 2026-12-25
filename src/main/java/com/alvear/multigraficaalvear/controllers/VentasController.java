@@ -115,11 +115,17 @@ public class VentasController implements Formulario {
                 () -> servicio.enfocar());
         servicio = new SelectorVenta<>(cmbServicios, "Servicios", "Precio sugerido", Servicio::getNombre,
                 s -> s.getNombre()+" "+Objects.toString(s.getCategoria(),""),
-                s -> dibujo(s.getNombre(),s.getCategoria()), EstiloVentas::servicio,
+                EstiloVentas::dibujo, EstiloVentas::servicio,
                 () -> { txtCantidad.requestFocus(); txtCantidad.selectAll(); });
         cmbServicios.valueProperty().addListener((o,antes,s) -> {
-            if (!recargando) txtPrecio.setText(s==null?"":Importes.formato(s.getPrecioSugerido()));
+            if (!recargando) sugerirPrecio(s);
         });
+    }
+
+    private void sugerirPrecio(Servicio servicio) {
+        boolean cotizar = servicio != null && servicio.getPrecioSugerido() <= 0;
+        txtPrecio.setPromptText(cotizar ? "A cotizar" : "0");
+        txtPrecio.setText(servicio == null || cotizar ? "" : Importes.formato(servicio.getPrecioSugerido()));
     }
 
     void actualizarCatalogos() {
@@ -129,7 +135,12 @@ public class VentasController implements Formulario {
             servicios = catalogo.stream().collect(Collectors.toMap(Servicio::getId,s -> s));
             actualizarSaldos();
             cliente.recargar(clienteDAO.obtenerTodos(), Cliente::getId);
+            var antes = cmbServicios.getValue();
+            boolean sugerido = antes != null && txtPrecio.getText().equals(antes.getPrecioSugerido() > 0
+                    ? Importes.formato(antes.getPrecioSugerido()) : "");
             servicio.recargar(catalogo, Servicio::getId);
+            // Conservar el precio escrito a mano y los renglones ya agregados al carrito.
+            if (antes != null && (sugerido || cmbServicios.getValue() == null)) sugerirPrecio(cmbServicios.getValue());
             tblCarrito.refresh();
         } finally { recargando = false; }
     }
@@ -149,7 +160,8 @@ public class VentasController implements Formulario {
         columna(tblCarrito,"Servicio",350,"izquierda",d -> {
             Servicio s = servicios.get(d.getServicioId());
             String cat = s==null ? "Servicio no disponible" : s.getCategoria();
-            return descripcion(dibujo(d.getNombreServicio(),cat),d.getNombreServicio(),cat);
+            var icono = s == null ? IconoServicio.resolver(null, d.getNombreServicio(), null).dibujo() : dibujo(s);
+            return descripcion(icono, d.getNombreServicio(), cat);
         });
         columna(tblCarrito,"Cantidad",100,"centro",d -> new Label(Integer.toString(d.getCantidad())));
         columna(tblCarrito,"Precio unitario",160,"derecha",d -> importe(d.getPrecioUnitario()));
@@ -349,6 +361,11 @@ public class VentasController implements Formulario {
         Servicio s = cmbServicios.getValue();
         if (s==null) { aviso("Elegí un servicio de la lista."); servicio.enfocar(); return; }
         try {
+            if (s.getPrecioSugerido() <= 0 && txtPrecio.getText().isBlank()) {
+                aviso("Ingresá el precio acordado para este trabajo.");
+                txtPrecio.requestFocus();
+                return;
+            }
             carrito.add(prepararItem(s.getId(),s.getNombre(),txtCantidad.getText(),txtPrecio.getText(),-1));
             tblCarrito.scrollTo(carrito.size()-1);
             limpiarServicio();
