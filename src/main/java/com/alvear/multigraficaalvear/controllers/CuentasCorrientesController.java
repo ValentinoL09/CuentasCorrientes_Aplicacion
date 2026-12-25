@@ -29,7 +29,7 @@ public class CuentasCorrientesController {
     @FXML private Label lblAviso, lblCantidadClientes, sinClientes, totalGeneral, nombreCliente,
             resumenCliente, deudaCliente, sinVentas, numeroVenta, detalleVenta, saldoVenta,
             cantidadPagos, lblSinPagos, tituloPago, saldoNuevo, deudaNueva, errorPago;
-    @FXML private Button btnConDeuda, btnTodos, btnLimpiar, btnRegistrarPago, btnBorradores, btnLimpiarPago;
+    @FXML private Button btnVolverFicha, btnConDeuda, btnTodos, btnLimpiar, btnRegistrarPago, btnBorradores, btnLimpiarPago;
     @FXML private ComboBox<CuentaCliente.Orden> orden;
     @FXML private TextField txtBuscar, txtMontoPagar;
     @FXML private CheckBox chkSaldadas;
@@ -116,7 +116,15 @@ public class CuentasCorrientesController {
     @FXML private void todos() { soloDeuda = false; filtrar(false); }
 
     void filtrarCliente(int id, String nombre) {
+        var destino = cuentas.stream().filter(c -> c.id() == id).findFirst()
+                .orElseThrow(() -> new IllegalStateException("No se encontró la cuenta seleccionada."));
+        soloDeuda = destino.deuda() > 0;
         actualizarLista(id, null, false);
+    }
+
+    void alVolverAFicha(Runnable volver) {
+        mostrar(btnVolverFicha, true);
+        btnVolverFicha.setOnAction(e -> volver.run());
     }
 
     private boolean recargar(Venta anterior, boolean conservarSaldada) {

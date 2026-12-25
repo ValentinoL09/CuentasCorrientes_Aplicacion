@@ -106,7 +106,10 @@ public class MainDashboardController {
 
     // Los formularios conservan el estado durante la sesión. Caja y cuentas se vuelven a consultar.
     private void abrir(String nombre, boolean conservar, Consumer<Object> preparar) {
-        if (activa != null) return;
+        if (activa == null) cargar(nombre, conservar, preparar);
+    }
+
+    private void cargar(String nombre, boolean conservar, Consumer<Object> preparar) {
         try {
             Vista vista = borradores.get(nombre);
             if (vista == null) {
@@ -130,7 +133,21 @@ public class MainDashboardController {
         }
     }
 
-    @FXML private void mostrarClientes() { abrir("Clientes", true, c -> {}); }
+    @FXML private void mostrarClientes() { abrir("Clientes", true, this::prepararClientes); }
+
+    private void prepararClientes(Object controlador) {
+        ((ClientesController) controlador).abrir((id, nombre) ->
+                cargar("CuentasCorrientes", false, c -> {
+                    var cuentas = (CuentasCorrientesController) c;
+                    cuentas.filtrarCliente(id, nombre);
+                    cuentas.alVolverAFicha(this::volverAFicha);
+                }));
+    }
+
+    private void volverAFicha() {
+        if (pagoEnCurso() && !confirmarDescarte("Hay un pago sin registrar.", "Volver y descartar")) return;
+        cargar("Clientes", true, this::prepararClientes);
+    }
     @FXML private void mostrarServicios() { abrir("Servicios", true, c -> {}); }
     @FXML private void mostrarCaja() { abrir("CajaDiaria", false, c -> {}); }
     @FXML private void mostrarVentas() { abrir("Ventas", true, c -> ((VentasController) c).mostrarNuevaVenta()); }

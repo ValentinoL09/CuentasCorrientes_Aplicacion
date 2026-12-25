@@ -17,6 +17,8 @@
                 </StackPane>
                 <Label text="Cuentas corrientes" styleClass="titulo"/>
                 <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="btnVolverFicha" text="Volver a Clientes" styleClass="enlace"
+                        visible="false" managed="false" minWidth="-Infinity"/>
                 <Button fx:id="btnBorradores" visible="false" managed="false" styleClass="pendientes"
                         onAction="#irABorrador"/>
                 <HBox styleClass="pestanas" spacing="3">

@@ -1,371 +1,242 @@
 package com.alvear.multigraficaalvear.controllers;
 
 import com.alvear.multigraficaalvear.daos.ClienteDAO;
-import com.alvear.multigraficaalvear.models.Cliente;
-import com.alvear.multigraficaalvear.utils.FormatoUtil;
-
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
-import javafx.collections.transformation.FilteredList;
-import javafx.collections.transformation.SortedList;
+import com.alvear.multigraficaalvear.daos.VentaDAO;
+import com.alvear.multigraficaalvear.models.FichaCliente;
+import javafx.animation.PauseTransition;
+import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
-import javafx.fxml.Initializable;
+import javafx.scene.Node;
 import javafx.scene.control.*;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.layout.*;
+import javafx.util.Duration;
 
-import java.net.URL;
-import java.util.ResourceBundle;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.BiConsumer;
 
-public class ClientesController implements Initializable, Formulario {
+import static com.alvear.multigraficaalvear.controllers.ComponentesInicio.dinero;
+import static com.alvear.multigraficaalvear.controllers.DirectorioClientes.*;
+import static com.alvear.multigraficaalvear.controllers.EstiloClientes.*;
+import static com.alvear.multigraficaalvear.controllers.EstiloVentas.*;
 
-    // --- CAMPOS DE TEXTO Y CONTROLES ---
-    @FXML private TextField txtNombreEmpresa;
-    @FXML private TextField txtEncargado;
-    @FXML private TextField txtTelefono;
-    @FXML private TextField txtTelefonoAlternativo;
-    @FXML private TextField txtCuit;
-    @FXML private TextField txtCorreo;
-    @FXML private TextField txtBuscar; 
-    @FXML private ComboBox<AccionHistorial> cmbHistorial;
+public class ClientesController {
+    @FXML private ScrollPane vista;
+    @FXML private Button btnNuevo, btnHistorialClientes, btnLimpiar, btnEditar, btnVerCuenta, btnRestablecer;
+    @FXML private HBox aviso, buscador, filtrosEstado;
+    @FXML private TextField txtBuscar;
+    @FXML private ComboBox<Orden> orden;
+    @FXML private ListView<Entrada> listaClientes;
+    @FXML private Label lblAviso, sinClientes, cantidad, conDeuda, nombreCliente, numeroCliente, deudaCliente,
+            pendientes, ultimaVenta, leyenda, sinSeleccion;
+    @FXML private VBox ficha, vacio, recientes;
+    @FXML private StackPane avatar;
+    @FXML private GridPane datos;
 
-    @FXML private Button btnGuardar;
-    @FXML private Button btnModificar;
-    @FXML private Button btnEliminar;
-    @FXML private Button btnDeshacer;
+    private final ClienteDAO clientes = new ClienteDAO();
+    private final VentaDAO ventas = new VentaDAO();
+    private final DirectorioClientes directorio = new DirectorioClientes(clientes);
+    private final PauseTransition temporizador = new PauseTransition(Duration.seconds(3));
+    private List<Entrada> lista = List.of();
+    private Entrada seleccion;
+    private Estado estado = Estado.TODOS;
+    private BiConsumer<Integer, String> abrirCuenta;
+    private boolean actualizando;
 
-    // --- TABLA Y COLUMNAS ---
-    @FXML private TableView<Cliente> tblClientes;
-    @FXML private TableColumn<Cliente, Integer> colId;
-    @FXML private TableColumn<Cliente, String> colNombreEmpresa;
-    @FXML private TableColumn<Cliente, String> colEncargado;
-    @FXML private TableColumn<Cliente, String> colTelefono;
-    @FXML private TableColumn<Cliente, String> colTelefonoAlternativo;
-    @FXML private TableColumn<Cliente, String> colCuit;
-    @FXML private TableColumn<Cliente, String> colCorreo;
-
-    private final ClienteDAO clienteDAO;
-    private ObservableList<Cliente> listaClientes;
-    
-    // Lista para guardar el historial temporal (Patrón Comando)
-    private ObservableList<AccionHistorial> listaHistorialAcciones = FXCollections.observableArrayList();
-
-    public ClientesController() {
-        this.clienteDAO = new ClienteDAO();
+    @FXML private void initialize() {
+        btnNuevo.setGraphic(trazo("mas"));
+        btnHistorialClientes.setGraphic(trazo("historial"));
+        btnEditar.setGraphic(trazo("editar"));
+        btnVerCuenta.setGraphic(icono("flecha"));
+        buscador.getChildren().add(0, trazo("buscar"));
+        txtBuscar.setTooltip(new Tooltip("Empresa, encargado, CUIT, teléfono, correo o número de cliente con #"));
+        lista(listaClientes);
+        ordenar(orden);
+        for (var filtro : Estado.values()) {
+            var boton = new Button(filtro.titulo);
+            boton.setId("filtro-" + filtro.name());
+            boton.setOnAction(e -> { estado = filtro; filtrar(numero()); });
+            boton.setMinWidth(0);
+            boton.setPrefWidth(0);
+            boton.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(boton, Priority.ALWAYS);
+            filtrosEstado.getChildren().add(boton);
+        }
+        temporizador.setOnFinished(e -> cerrarAviso());
+        mostrar(btnLimpiar, false);
+        txtBuscar.textProperty().addListener((o, a, b) -> {
+            mostrar(btnLimpiar, !b.isEmpty());
+            if (!actualizando) filtrar(numero());
+        });
+        txtBuscar.focusedProperty().addListener((o, a, b) -> marcar(buscador, "activo", b));
+        txtBuscar.setOnAction(e -> {
+            if (!listaClientes.getItems().isEmpty()) {
+                listaClientes.getSelectionModel().selectFirst();
+                listaClientes.requestFocus();
+            }
+        });
+        orden.valueProperty().addListener((o, a, b) -> filtrar(numero()));
+        listaClientes.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> {
+            if (!actualizando) presentar(b);
+        });
+        vista.widthProperty().addListener((o, a, b) -> {
+            boolean estrecha = b.doubleValue() < 1150;
+            marcar(vista, "estrecha", estrecha);
+            txtBuscar.setPromptText(estrecha ? "Buscar cliente o CUIT" : "Empresa, encargado, CUIT o teléfono");
+        });
+        vista.heightProperty().addListener((o, a, b) -> marcar(vista, "compacta", b.doubleValue() < 669));
     }
 
-    @Override
-    public void initialize(URL url, ResourceBundle resourceBundle) {
-        colId.setCellValueFactory(cellData -> new javafx.beans.property.SimpleObjectProperty<>(cellData.getValue().getId()));
-        colNombreEmpresa.setCellValueFactory(cellData -> new javafx.beans.property.SimpleStringProperty(cellData.getValue().getNombreEmpresa()));
-        colEncargado.setCellValueFactory(cellData -> new javafx.beans.property.SimpleStringProperty(cellData.getValue().getEncargado()));
-        colTelefono.setCellValueFactory(cellData -> new javafx.beans.property.SimpleStringProperty(cellData.getValue().getTelefono()));
-        colTelefonoAlternativo.setCellValueFactory(cellData -> new javafx.beans.property.SimpleStringProperty(cellData.getValue().getTelefonoAlternativo()));
-        colCuit.setCellValueFactory(cellData -> new javafx.beans.property.SimpleStringProperty(cellData.getValue().getCuit()));
-        colCorreo.setCellValueFactory(cellData -> new javafx.beans.property.SimpleStringProperty(cellData.getValue().getCorreo()));
+    void abrir(BiConsumer<Integer, String> destino) {
+        abrirCuenta = destino;
+        cerrarAviso();
+        recargar(numero(), true);
+    }
 
-        cargarTabla();
-        cmbHistorial.setItems(listaHistorialAcciones);
+    private Integer numero() { return seleccion == null ? null : seleccion.id(); }
 
-        // CONFIGURACIÓN DE LA CAJA HISTORIAL (COLOR NEGRO)
-        cmbHistorial.setButtonCell(new ListCell<AccionHistorial>() {
-            @Override
-            protected void updateItem(AccionHistorial item, boolean empty) {
-                super.updateItem(item, empty);
-                setStyle("-fx-text-fill: black; -fx-font-weight: bold;"); 
-                if (empty || item == null) {
-                    setText(cmbHistorial.getPromptText());
-                } else {
-                    setText(item.descripcion);
+    private static void marcar(Node nodo, String clase, boolean activo) {
+        nodo.pseudoClassStateChanged(PseudoClass.getPseudoClass(clase), activo);
+    }
+
+    private static void mostrar(Node nodo, boolean visible) {
+        nodo.setVisible(visible);
+        nodo.setManaged(visible);
+    }
+
+    private boolean recargar(Integer preferido, boolean revelar) {
+        btnHistorialClientes.setText("Últimos cambios" +
+                (directorio.cambios().isEmpty() ? "" : "  ·  " + directorio.cambios().size()));
+        try {
+            lista = DirectorioClientes.agrupar(clientes.listar(), ventas.obtenerTodas());
+            if (revelar && preferido != null) {
+                // Un pago puede sacar al cliente del filtro de deudores mientras está abierta su cuenta.
+                if (estado != Estado.TODOS && lista.stream().anyMatch(e -> e.id() == preferido && e.estado() != estado)) {
+                    estado = Estado.TODOS;
+                }
+                if (visibles().stream().noneMatch(e -> e.id() == preferido)) {
+                    actualizando = true;
+                    try { txtBuscar.clear(); } finally { actualizando = false; }
                 }
             }
-        });
-        
-        cmbHistorial.setConverter(new javafx.util.StringConverter<AccionHistorial>() {
-            @Override
-            public String toString(AccionHistorial accion) {
-                return accion == null ? "" : accion.descripcion;
-            }
-            @Override
-            public AccionHistorial fromString(String string) {
-                return null;
-            }
-        });
-
-        FormatoUtil.aplicarFormatoMayusculas(txtNombreEmpresa);
-        FormatoUtil.aplicarFormatoMayusculas(txtEncargado);
-
-        txtBuscar.textProperty().addListener((observable, valorViejo, valorNuevo) -> filtrarTabla(valorNuevo));
-
-        tblClientes.getSelectionModel().selectedItemProperty().addListener((obs, oldSelection, newSelection) -> {
-            if (newSelection != null) {
-                txtNombreEmpresa.setText(newSelection.getNombreEmpresa());
-                txtEncargado.setText(newSelection.getEncargado() != null ? newSelection.getEncargado() : "");
-                txtTelefono.setText(newSelection.getTelefono());
-                txtTelefonoAlternativo.setText(newSelection.getTelefonoAlternativo() != null ? newSelection.getTelefonoAlternativo() : "");
-                txtCuit.setText(newSelection.getCuit());
-                txtCorreo.setText(newSelection.getCorreo());
-            }
-        });
-    }
-
-    private void cargarTabla() {
-        listaClientes = FXCollections.observableArrayList(clienteDAO.obtenerTodos());
-        filtrarTabla(txtBuscar.getText());
-    }
-
-    private void filtrarTabla(String filtro) {
-        if (listaClientes == null) return;
-        FilteredList<Cliente> datosFiltrados = new FilteredList<>(listaClientes, b -> true);
-
-        if (filtro != null && !filtro.trim().isEmpty()) {
-            String busqueda = filtro.toLowerCase();
-            datosFiltrados.setPredicate(cliente -> {
-                boolean coincideEmpresa = cliente.getNombreEmpresa() != null && cliente.getNombreEmpresa().toLowerCase().contains(busqueda);
-                boolean coincideEncargado = cliente.getEncargado() != null && cliente.getEncargado().toLowerCase().contains(busqueda);
-                return coincideEmpresa || coincideEncargado;
-            });
-        }
-        SortedList<Cliente> datosOrdenados = new SortedList<>(datosFiltrados);
-        datosOrdenados.comparatorProperty().bind(tblClientes.comparatorProperty());
-        tblClientes.setItems(datosOrdenados);
-        tblClientes.refresh();
-    }
-
-    @FXML
-    private void guardarCliente() {
-        String nombreEmpresa = txtNombreEmpresa.getText().trim();
-        if (nombreEmpresa.isEmpty()) { mostrarAlerta("El Nombre de la Empresa es obligatorio."); return; }
-
-        if (listaClientes.stream().anyMatch(c -> c.getNombreEmpresa() != null && c.getNombreEmpresa().equalsIgnoreCase(nombreEmpresa))) {
-            Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-            alert.setTitle("Cliente duplicado");
-            alert.setHeaderText(null);
-            alert.setContentText("Ya existe un cliente registrado con la empresa \"" + nombreEmpresa + "\". ¿Desea continuar de todas formas?");
-            ButtonType btnSi = new ButtonType("Sí, continuar", ButtonType.OK.getButtonData());
-            ButtonType btnNo = new ButtonType("No, cancelar", ButtonType.CANCEL.getButtonData());
-            alert.getButtonTypes().setAll(btnSi, btnNo);
-            if (alert.showAndWait().orElse(btnNo) == btnNo) return; 
-        }
-
-        // NUEVA ALERTA INTELIGENTE DE CUIT
-        String cuitIngresado = txtCuit.getText().trim();
-        if (!cuitIngresado.isEmpty()) {
-            // Buscamos exactamente QUÍEN tiene ese CUIT
-            java.util.Optional<Cliente> clienteExistente = listaClientes.stream()
-                .filter(c -> c.getCuit() != null && c.getCuit().equalsIgnoreCase(cuitIngresado))
-                .findFirst();
-                
-            if (clienteExistente.isPresent()) {
-                mostrarAlerta("Atención: El CUIT '" + cuitIngresado + "' ya está registrado a nombre de \"" + clienteExistente.get().getNombreEmpresa() + "\".\n\nParece que estás intentando inscribir a la misma persona o empresa dos veces.");
-                return;
-            }
-        }
-
-        Cliente cliente = new Cliente();
-        cliente.setNombreEmpresa(nombreEmpresa);
-        cliente.setEncargado(txtEncargado.getText().trim());
-        cliente.setTelefono(txtTelefono.getText().trim());
-        cliente.setTelefonoAlternativo(txtTelefonoAlternativo.getText().trim());
-        cliente.setCuit(cuitIngresado);
-        cliente.setCorreo(txtCorreo.getText().trim());
-
-        boolean exito = clienteDAO.insertar(cliente); 
-        
-        if (exito) {
-            registrarAccion(TipoAccion.AGREGAR, null, clonarCliente(cliente), "Agregado: " + cliente.getNombreEmpresa());
-            limpiarCampos();
-            cargarTabla();
-            mostrarAlerta("Cliente guardado correctamente.");
-        } else {
-            mostrarAlerta("No se pudo guardar el cliente. Verifique la base de datos.");
+            btnNuevo.setDisable(false);
+            btnHistorialClientes.setDisable(false);
+            filtrar(preferido);
+            return true;
+        } catch (SQLException | RuntimeException e) {
+            e.printStackTrace();
+            lista = List.of();
+            btnNuevo.setDisable(true);
+            btnHistorialClientes.setDisable(true);
+            filtrar(null);
+            mensaje("No se pudo consultar el directorio. Volvé a abrir Clientes antes de continuar.", true);
+            return false;
         }
     }
 
-    @FXML
-    private void modificarCliente() {
-        Cliente clienteSeleccionado = tblClientes.getSelectionModel().getSelectedItem();
-        if (clienteSeleccionado != null) {
-            String nombreEmpresa = txtNombreEmpresa.getText().trim();
-            if (nombreEmpresa.isEmpty()) { mostrarAlerta("El Nombre de la Empresa no puede estar vacío."); return; }
-
-            if (listaClientes.stream().anyMatch(c -> c.getNombreEmpresa() != null && c.getNombreEmpresa().equalsIgnoreCase(nombreEmpresa) && c.getId() != clienteSeleccionado.getId())) {
-                Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-                alert.setTitle("Cliente duplicado");
-                alert.setHeaderText(null);
-                alert.setContentText("Ya existe otro cliente con la empresa \"" + nombreEmpresa + "\". ¿Continuar?");
-                ButtonType btnSi = new ButtonType("Sí, continuar", ButtonType.OK.getButtonData());
-                ButtonType btnNo = new ButtonType("No, cancelar", ButtonType.CANCEL.getButtonData());
-                alert.getButtonTypes().setAll(btnSi, btnNo);
-                if (alert.showAndWait().orElse(btnNo) == btnNo) return; 
-            }
-
-            // NUEVA ALERTA INTELIGENTE DE CUIT (Omitiendo al cliente actual)
-            String cuitIngresado = txtCuit.getText().trim();
-            if (!cuitIngresado.isEmpty()) {
-                java.util.Optional<Cliente> clienteExistente = listaClientes.stream()
-                    .filter(c -> c.getCuit() != null && c.getCuit().equalsIgnoreCase(cuitIngresado) && c.getId() != clienteSeleccionado.getId())
-                    .findFirst();
-                    
-                if (clienteExistente.isPresent()) {
-                    mostrarAlerta("Atención: El CUIT '" + cuitIngresado + "' ya está registrado a nombre de \"" + clienteExistente.get().getNombreEmpresa() + "\".\n\nNo puedes usar el mismo CUIT para dos clientes distintos.");
-                    return;
-                }
-            }
-
-            Cliente estadoAnterior = clonarCliente(clienteSeleccionado);
-
-            clienteSeleccionado.setNombreEmpresa(nombreEmpresa);
-            clienteSeleccionado.setEncargado(txtEncargado.getText().trim());
-            clienteSeleccionado.setTelefono(txtTelefono.getText().trim());
-            clienteSeleccionado.setTelefonoAlternativo(txtTelefonoAlternativo.getText().trim());
-            clienteSeleccionado.setCuit(cuitIngresado);
-            clienteSeleccionado.setCorreo(txtCorreo.getText().trim());
-
-            boolean exito = clienteDAO.actualizar(clienteSeleccionado);
-            if (exito) {
-                registrarAccion(TipoAccion.MODIFICAR, estadoAnterior, clonarCliente(clienteSeleccionado), "Actualizado: " + estadoAnterior.getNombreEmpresa());
-                limpiarCampos();
-                cargarTabla();
-                mostrarAlerta("Cliente modificado correctamente.");
-            } else {
-                mostrarAlerta("No se pudo actualizar el cliente.");
-            }
-        } else {
-            mostrarAlerta("Por favor, seleccione un cliente de la tabla.");
-        }
+    private List<Entrada> visibles() {
+        return DirectorioClientes.filtrar(lista, txtBuscar.getText(), estado, orden.getValue());
     }
 
-    @FXML
-    private void eliminarCliente() {
-        Cliente clienteSeleccionado = tblClientes.getSelectionModel().getSelectedItem();
-        if (clienteSeleccionado != null) {
-            
-            Cliente estadoAnterior = clonarCliente(clienteSeleccionado);
-            boolean exito = clienteDAO.eliminar(clienteSeleccionado.getId());
-            
-            if (exito) {
-                registrarAccion(TipoAccion.ELIMINAR, estadoAnterior, null, "Borrado: " + estadoAnterior.getNombreEmpresa());
-                limpiarCampos();
-                cargarTabla();
-                mostrarAlerta("Cliente eliminado correctamente.");
-            } else {
-                mostrarAlerta("Error al eliminar. Verifique que no tenga ventas asociadas.");
+    private void filtrar(Integer preferido) {
+        var resultado = visibles();
+        var elegida = resultado.stream().filter(c -> Objects.equals(c.id(), preferido)).findFirst()
+                .orElse(resultado.isEmpty() ? null : resultado.get(0));
+        for (var filtro : Estado.values())
+            marcar(filtrosEstado.getChildren().get(filtro.ordinal()), "activa", estado == filtro);
+        cantidad.setText(resultado.size() + (resultado.size() == 1 ? " cliente" : " clientes"));
+        conDeuda.setText(resultado.stream().filter(e -> e.estado() == Estado.DEUDA).count() + " con deuda");
+        actualizando = true;
+        try {
+            listaClientes.getSelectionModel().clearSelection();
+            listaClientes.getItems().setAll(resultado);
+            if (elegida != null) {
+                listaClientes.getSelectionModel().select(elegida);
+                listaClientes.scrollTo(elegida);
             }
-        } else {
-            mostrarAlerta("Por favor, seleccione un cliente de la tabla.");
-        }
+        } finally { actualizando = false; }
+        presentar(elegida);
     }
 
-    @FXML
-    private void deshacerCambio() {
-        AccionHistorial accion = cmbHistorial.getValue();
-        if (accion == null) {
-            mostrarAlerta("Seleccione del menú desplegable el cambio que desea deshacer.");
+    private void presentar(Entrada entrada) {
+        seleccion = entrada;
+        mostrar(ficha, entrada != null);
+        mostrar(vacio, entrada == null);
+        avatar.getChildren().clear();
+        datos.getChildren().clear();
+        recientes.getChildren().clear();
+        if (entrada == null) {
+            sinClientes.setText(btnNuevo.isDisabled() ? "Directorio no disponible." :
+                    lista.isEmpty() ? "Todavía no hay clientes." : "No hay coincidencias.");
+            sinSeleccion.setText(btnNuevo.isDisabled() ? "Sin conexión al directorio" :
+                    lista.isEmpty() ? "Agregá tu primer cliente" : "No encontramos clientes");
+            mostrar(btnRestablecer, !lista.isEmpty());
             return;
         }
+        var c = entrada.cuenta();
+        var f = entrada.ficha();
+        avatar.getChildren().add(EstiloCuentas.avatar(c));
+        nombreCliente.setText(f.nombre());
+        nombreCliente.setTooltip(new Tooltip(f.nombre()));
+        numeroCliente.setText("Cliente #" + String.format("%03d", f.id()));
+        datos.add(dato("encargado", "Encargado", f.encargado(), null), 0, 0);
+        datos.add(dato("cuit", "CUIT", f.cuit(), this::copiar), 1, 0);
+        datos.add(dato("telefono", "Teléfono", f.telefono(), this::copiar), 0, 1);
+        datos.add(dato("alternativo", "Teléfono alternativo", f.alternativo(), this::copiar), 1, 1);
+        datos.add(dato("correo", "Correo electrónico", f.correo(), this::copiar), 0, 2, 2, 1);
+        deudaCliente.setText(dinero(c.deuda()));
+        pendientes.setText(c.deuda() == 0 ? entrada.estado().titulo : c.resumen());
+        ultimaVenta.setText(entrada.ultima() == null ? "Todavía sin movimientos" :
+                "Última venta el " + EstiloCuentas.FECHA.format(entrada.fecha()));
+        mostrar(leyenda, entrada.ultima() != null);
+        if (entrada.ultima() == null) {
+            recientes.getChildren().add(texto("Este cliente todavía no tiene ventas.", "secundario"));
+        } else c.ventas().stream().limit(2).forEach(v -> recientes.getChildren().add(venta(v)));
+    }
 
-        boolean exito = false;
-        
-        if (accion.tipo == TipoAccion.AGREGAR) {
-            exito = clienteDAO.eliminar(accion.clienteNuevo.getId());
-        } else if (accion.tipo == TipoAccion.MODIFICAR) {
-            exito = clienteDAO.actualizar(accion.clienteAnterior);
-        } else if (accion.tipo == TipoAccion.ELIMINAR) {
-            exito = clienteDAO.insertarConId(accion.clienteAnterior);
+    private void copiar(String valor) {
+        try {
+            var contenido = new ClipboardContent();
+            contenido.putString(valor);
+            if (Clipboard.getSystemClipboard().setContent(contenido)) {
+                mensaje("Copiado al portapapeles.", false);
+                return;
+            }
+        } catch (IllegalStateException e) {
+            // Otra aplicación puede estar usando el portapapeles de Windows.
         }
-
-        if (exito) {
-            listaHistorialAcciones.remove(accion);
-            cmbHistorial.getSelectionModel().clearSelection();
-            limpiarCampos();
-            cargarTabla();
-            mostrarAlerta("El cambio ha sido deshecho y el registro restaurado.");
-        } else {
-            mostrarAlerta("Ocurrió un error al intentar deshacer el cambio.");
-        }
+        mensaje("No se pudo copiar. Volvé a intentarlo.", true);
     }
 
-    private void registrarAccion(TipoAccion tipo, Cliente anterior, Cliente nuevo, String descripcion) {
-        AccionHistorial nuevaAccion = new AccionHistorial(tipo, anterior, nuevo, descripcion);
-        listaHistorialAcciones.add(0, nuevaAccion); 
-        
-        if (listaHistorialAcciones.size() > 5) {
-            listaHistorialAcciones.remove(5);
-        }
-        cmbHistorial.getSelectionModel().selectFirst();
-    }
-
-    private Cliente clonarCliente(Cliente c) {
-        Cliente copia = new Cliente();
-        copia.setId(c.getId());
-        copia.setNombreEmpresa(c.getNombreEmpresa());
-        copia.setEncargado(c.getEncargado());
-        copia.setTelefono(c.getTelefono());
-        copia.setTelefonoAlternativo(c.getTelefonoAlternativo());
-        copia.setCuit(c.getCuit());
-        copia.setCorreo(c.getCorreo());
-        return copia;
-    }
-
-    @FXML
-    private void limpiarCampos() {
-        txtNombreEmpresa.clear();
-        txtEncargado.clear();
-        txtTelefono.clear();
-        txtTelefonoAlternativo.clear();
-        txtCuit.clear();
-        txtCorreo.clear();
-        txtBuscar.clear();
-        tblClientes.getSelectionModel().clearSelection();
-    }
-
-    private void mostrarAlerta(String mensaje) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Informacion");
-        alert.setHeaderText(null);
-        
-        // Creamos una etiqueta personalizada para el mensaje
-        Label label = new Label(mensaje);
-        label.setWrapText(true); // Obliga a que el texto baje de renglón si no entra
-        label.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE); // Que crezca hacia abajo todo lo que necesite
-        
-        // En lugar de usar setContentText, metemos nuestra etiqueta
-        alert.getDialogPane().setContent(label);
-        alert.getDialogPane().setMinWidth(400); 
-
-        alert.showAndWait();
-    }
-
-    private enum TipoAccion { AGREGAR, MODIFICAR, ELIMINAR }
-
-    private class AccionHistorial {
-        TipoAccion tipo;
-        Cliente clienteAnterior;
-        Cliente clienteNuevo;
-        String descripcion;
-
-        public AccionHistorial(TipoAccion tipo, Cliente anterior, Cliente nuevo, String descripcion) {
-            this.tipo = tipo;
-            this.clienteAnterior = anterior;
-            this.clienteNuevo = nuevo;
-            this.descripcion = descripcion;
-        }
-
-        @Override
-        public String toString() {
-            return descripcion;
+    private void cambiar(Cambio cambio, boolean deshacer) {
+        if (cambio == null) return;
+        FichaCliente destino = deshacer ? cambio.antes() : cambio.despues();
+        if (recargar(destino == null ? numero() : destino.id(), destino != null)) {
+            String resultado = deshacer ? "Cambio deshecho" : destino == null ? "Cliente eliminado" :
+                    cambio.antes() == null ? "Cliente agregado" : "Ficha actualizada";
+            mensaje(resultado + " · " + (destino == null ? cambio.cliente() : destino).nombre(), false);
         }
     }
 
-    @Override
-    public boolean hayCambios() {
-        Cliente elegido = tblClientes.getSelectionModel().getSelectedItem();
-        Cliente c = elegido == null ? new Cliente() : elegido;
-        return distinto(txtNombreEmpresa, c.getNombreEmpresa()) || distinto(txtEncargado, c.getEncargado())
-                || distinto(txtTelefono, c.getTelefono()) || distinto(txtTelefonoAlternativo, c.getTelefonoAlternativo())
-                || distinto(txtCuit, c.getCuit()) || distinto(txtCorreo, c.getCorreo());
+    private DialogoCliente dialogo() { return new DialogoCliente(vista.getScene().getWindow(), directorio, lista); }
+    @FXML private void nuevo() { cambiar(dialogo().editar(null), false); }
+    @FXML private void editar() { if (seleccion != null) cambiar(dialogo().editar(seleccion), false); }
+    @FXML private void historial() { cambiar(dialogo().historial(), true); }
+    @FXML private void verCuenta() {
+        if (seleccion != null) abrirCuenta.accept(seleccion.id(), seleccion.ficha().nombre());
     }
+    @FXML private void limpiar() { txtBuscar.clear(); txtBuscar.requestFocus(); }
+    @FXML private void restablecer() { estado = Estado.TODOS; limpiar(); filtrar(numero()); }
+    @FXML private void cerrarAviso() { temporizador.stop(); mostrar(aviso, false); }
 
-    private static boolean distinto(TextField campo, String valor) {
-        return !java.util.Objects.toString(campo.getText(), "").equals(java.util.Objects.toString(valor, ""));
+    private void mensaje(String texto, boolean problema) {
+        temporizador.stop();
+        lblAviso.setText(texto);
+        marcar(aviso, "problema", problema);
+        mostrar(aviso, true);
+        if (!problema) temporizador.playFromStart();
     }
 }

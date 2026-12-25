@@ -1,129 +1,158 @@
 package com.alvear.multigraficaalvear.daos;
 
 import com.alvear.multigraficaalvear.config.DatabaseConnection;
+import com.alvear.multigraficaalvear.config.Transaccion;
 import com.alvear.multigraficaalvear.models.Cliente;
+import com.alvear.multigraficaalvear.models.FichaCliente;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
+import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+
+import static com.alvear.multigraficaalvear.models.FichaCliente.digitos;
 
 public class ClienteDAO {
-
     private final Connection connection;
 
     public ClienteDAO() {
-        this.connection = DatabaseConnection.getInstance().getConnection();
+        this(DatabaseConnection.getInstance().getConnection());
     }
 
-    public boolean insertar(Cliente cliente) {
-        String sql = "INSERT INTO clientes (nombre_empresa, encargado, telefono, telefono_alternativo, cuit, correo) VALUES (?, ?, ?, ?, ?, ?)";
-        // Le pedimos a SQLite que nos devuelva el ID generado
-        try (PreparedStatement stmt = connection.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS)) {
-            stmt.setString(1, cliente.getNombreEmpresa());
-            stmt.setString(2, cliente.getEncargado());
-            stmt.setString(3, cliente.getTelefono());
-            stmt.setString(4, cliente.getTelefonoAlternativo());
-            if (cliente.getCuit() == null || cliente.getCuit().isEmpty()) {
-                stmt.setNull(5, java.sql.Types.VARCHAR);
-            } else {
-                stmt.setString(5, cliente.getCuit());
-            }
-            stmt.setString(6, cliente.getCorreo());
-            
-            int filasAfectadas = stmt.executeUpdate();
-            if (filasAfectadas > 0) {
-                // Atrapamos el ID y se lo guardamos al cliente en memoria
-                try (ResultSet rs = stmt.getGeneratedKeys()) {
-                    if (rs.next()) {
-                        cliente.setId(rs.getInt(1));
-                    }
-                }
-                return true;
-            }
-            return false;
-        } catch (SQLException e) {
-            System.err.println("ERROR SQL AL INSERTAR: " + e.getMessage());
-            return false;
-        }
+    public ClienteDAO(Connection connection) {
+        this.connection = connection;
     }
 
-    // MÉTODO NUEVO: Para restaurar un cliente borrado conservando su ID
-    public boolean insertarConId(Cliente cliente) {
-        String sql = "INSERT INTO clientes (id, nombre_empresa, encargado, telefono, telefono_alternativo, cuit, correo) VALUES (?, ?, ?, ?, ?, ?, ?)";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setInt(1, cliente.getId());
-            stmt.setString(2, cliente.getNombreEmpresa());
-            stmt.setString(3, cliente.getEncargado());
-            stmt.setString(4, cliente.getTelefono());
-            stmt.setString(5, cliente.getTelefonoAlternativo());
-            if (cliente.getCuit() == null || cliente.getCuit().isEmpty()) {
-                stmt.setNull(6, java.sql.Types.VARCHAR);
-            } else {
-                stmt.setString(6, cliente.getCuit());
-            }
-            stmt.setString(7, cliente.getCorreo());
-            
-            return stmt.executeUpdate() > 0;
-        } catch (SQLException e) {
-            System.err.println("ERROR SQL AL RESTAURAR: " + e.getMessage());
-            return false;
-        }
+    private static Cliente leer(ResultSet rs) throws SQLException {
+        return new Cliente(rs.getInt("id"), rs.getString("nombre_empresa"), rs.getString("encargado"),
+                rs.getString("telefono"), rs.getString("telefono_alternativo"), rs.getString("cuit"),
+                rs.getString("correo"));
     }
 
-    public boolean actualizar(Cliente cliente) {
-        String sql = "UPDATE clientes SET nombre_empresa = ?, encargado = ?, telefono = ?, telefono_alternativo = ?, cuit = ?, correo = ? WHERE id = ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setString(1, cliente.getNombreEmpresa());
-            stmt.setString(2, cliente.getEncargado());
-            stmt.setString(3, cliente.getTelefono());
-            stmt.setString(4, cliente.getTelefonoAlternativo());
-            if (cliente.getCuit() == null || cliente.getCuit().isEmpty()) {
-                stmt.setNull(5, java.sql.Types.VARCHAR);
-            } else {
-                stmt.setString(5, cliente.getCuit());
-            }
-            stmt.setString(6, cliente.getCorreo());
-            stmt.setInt(7, cliente.getId());
-            
-            return stmt.executeUpdate() > 0;
-        } catch (SQLException e) {
-            System.err.println("ERROR SQL AL ACTUALIZAR: " + e.getMessage());
-            return false;
-        }
-    }
-
-    public List<Cliente> obtenerTodos() {
+    public List<Cliente> listar() throws SQLException {
         List<Cliente> clientes = new ArrayList<>();
-        String sql = "SELECT * FROM clientes ORDER BY nombre_empresa ASC";
-        try (PreparedStatement stmt = connection.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
-            while (rs.next()) {
-                Cliente cliente = new Cliente();
-                cliente.setId(rs.getInt("id"));
-                cliente.setNombreEmpresa(rs.getString("nombre_empresa"));
-                cliente.setEncargado(rs.getString("encargado"));
-                cliente.setTelefono(rs.getString("telefono"));
-                cliente.setTelefonoAlternativo(rs.getString("telefono_alternativo"));
-                cliente.setCuit(rs.getString("cuit"));
-                cliente.setCorreo(rs.getString("correo"));
-                clientes.add(cliente);
-            }
-        } catch (SQLException e) {
-            System.err.println("ERROR SQL AL LISTAR: " + e.getMessage());
+        try (var stmt = connection.prepareStatement("SELECT * FROM clientes ORDER BY nombre_empresa ASC");
+             var rs = stmt.executeQuery()) {
+            while (rs.next()) clientes.add(leer(rs));
         }
         return clientes;
     }
 
-    public boolean eliminar(int id) {
-        String sql = "DELETE FROM clientes WHERE id = ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setInt(1, id);
-            return stmt.executeUpdate() > 0;
+    public List<Cliente> obtenerTodos() {
+        try {
+            return listar();
         } catch (SQLException e) {
-            System.err.println("ERROR SQL AL ELIMINAR: " + e.getMessage());
+            throw new IllegalStateException("No se pudo consultar el listado de clientes.", e);
+        }
+    }
+
+    private FichaCliente buscar(int id) throws SQLException {
+        try (var stmt = connection.prepareStatement("SELECT * FROM clientes WHERE id=?")) {
+            stmt.setInt(1, id);
+            try (var rs = stmt.executeQuery()) {
+                return rs.next() ? FichaCliente.de(leer(rs)) : null;
+            }
+        }
+    }
+
+    private void verificarCuit(FichaCliente ficha) throws SQLException {
+        String numero = digitos(ficha.cuit());
+        if (numero.isEmpty()) return;
+        // También se compara con los CUIT escritos sin guiones en las versiones anteriores.
+        try (var stmt = connection.prepareStatement(
+                "SELECT id, nombre_empresa, cuit FROM clientes WHERE id<>? AND cuit IS NOT NULL")) {
+            stmt.setInt(1, ficha.id());
+            try (var rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    if (numero.equals(digitos(rs.getString("cuit"))))
+                        throw new IllegalArgumentException("Ese CUIT ya pertenece a " +
+                                rs.getString("nombre_empresa") + " (#" + rs.getInt("id") + ").");
+                }
+            }
+        }
+    }
+
+    /** La misma operación revierte un cambio intercambiando los dos estados.
+     * Solo un alta nueva tiene id cero. Una restauración conserva su identificador. */
+    public FichaCliente aplicar(FichaCliente antes, FichaCliente despues) throws SQLException {
+        if (antes == null && despues == null || antes != null && despues != null && antes.id() != despues.id())
+            throw new IllegalArgumentException("La ficha no corresponde al cliente.");
+        int id = antes != null ? antes.id() : despues.id();
+        int[] asignado = {id};
+        Transaccion.ejecutar(connection, () -> {
+            if ((antes != null || id != 0) && !Objects.equals(antes, buscar(id)))
+                throw new IllegalArgumentException("La ficha cambió. Volvé a abrir Clientes para revisar los datos.");
+            if (despues == null) {
+                try (var stmt = connection.prepareStatement(
+                        "DELETE FROM clientes WHERE id=? AND NOT EXISTS (SELECT 1 FROM ventas WHERE cliente_id=?)")) {
+                    stmt.setInt(1, id);
+                    stmt.setInt(2, id);
+                    if (stmt.executeUpdate() != 1)
+                        throw new IllegalArgumentException("No se puede eliminar un cliente con ventas asociadas.");
+                }
+                return;
+            }
+            if (antes == null || !Objects.equals(antes.cuit(), despues.cuit())) verificarCuit(despues);
+            String sql = antes == null
+                    ? "INSERT INTO clientes(nombre_empresa,encargado,telefono,telefono_alternativo,cuit,correo,id) VALUES (?,?,?,?,?,?,?)"
+                    : "UPDATE clientes SET nombre_empresa=?,encargado=?,telefono=?,telefono_alternativo=?,cuit=?,correo=? WHERE id=?";
+            try (var stmt = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                stmt.setString(1, despues.nombre());
+                stmt.setString(2, despues.encargado());
+                stmt.setString(3, despues.telefono());
+                stmt.setString(4, despues.alternativo());
+                stmt.setString(5, despues.cuit());
+                stmt.setString(6, despues.correo());
+                if (antes == null && id == 0) stmt.setNull(7, Types.INTEGER);
+                else stmt.setInt(7, id);
+                if (stmt.executeUpdate() != 1) throw new SQLException("No se modificó la ficha.");
+                if (antes == null && id == 0) {
+                    try (var rs = stmt.getGeneratedKeys()) {
+                        if (!rs.next()) throw new SQLException("No se pudo obtener el número de cliente.");
+                        asignado[0] = rs.getInt(1);
+                    }
+                }
+            }
+        });
+        return despues == null ? null : despues.conId(asignado[0]);
+    }
+
+    // Compatibilidad con los métodos de alta y edición del sistema original.
+    public boolean insertar(Cliente cliente) {
+        return escribir(cliente, null, true);
+    }
+
+    public boolean insertarConId(Cliente cliente) {
+        return escribir(cliente, null, false);
+    }
+
+    public boolean actualizar(Cliente cliente) {
+        try {
+            var anterior = buscar(cliente.getId());
+            return anterior != null && escribir(cliente, anterior, false);
+        } catch (SQLException e) {
+            return false;
+        }
+    }
+
+    private boolean escribir(Cliente cliente, FichaCliente anterior, boolean alta) {
+        try {
+            var ficha = FichaCliente.de(cliente).validar(anterior);
+            var guardada = aplicar(anterior, alta ? ficha.conId(0) : ficha);
+            cliente.setId(guardada.id());
+            return true;
+        } catch (IllegalArgumentException | SQLException e) {
+            return false;
+        }
+    }
+
+    public boolean eliminar(int id) {
+        try {
+            var anterior = buscar(id);
+            if (anterior == null) return false;
+            aplicar(anterior, null);
+            return true;
+        } catch (IllegalArgumentException | SQLException e) {
             return false;
         }
     }
