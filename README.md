@@ -1,5 +1,7 @@
 # Multigráfica Alvear
 
+[![Pruebas en Windows para feat/actualizaciones](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/workflows/pruebas.yml/badge.svg?branch=feat%2Factualizaciones&event=push)](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/workflows/pruebas.yml)
+
 Aplicación de escritorio en Java 17, JavaFX y SQLite para registrar servicios, clientes, ventas, pagos y cierres de caja.
 
 ## Actualizaciones para Windows
@@ -38,6 +40,14 @@ Para crear el ejecutable en Windows, usá `mvn clean package`. Al compilar desde
 Para probarlo, copiá el JAR a una carpeta vacía y abrí una terminal en esa carpeta. Ejecutá `java -jar bd_MultiGraficaAlvear-1.0-SNAPSHOT.jar`. Si la carpeta de trabajo carece de `multigrafica.db`, se crea una base nueva. Si existe, el inicio verifica el esquema y puede actualizar las columnas antiguas de clientes y agregar un índice.
 
 Antes de usar datos reales, cerrá todas las instancias y guardá un respaldo independiente. Probá la actualización en una copia de la base. Verificá que corresponda a esta versión del sistema. El código de esta rama no incluye gestión de cheques.
+
+## Pruebas automáticas en Windows
+
+Al subir cambios a una rama o abrir y actualizar un pull request, GitHub Actions compila el proyecto y ejecuta JUnit con Java 17 y 24. Ambos trabajos compilan para Java 17. El indicador de arriba corresponde a los envíos a `feat/actualizaciones`. El flujo de pruebas solo necesita `pom.xml` y `src`. No firma ni publica actualizaciones.
+
+En **Actions → Pruebas en Windows**, elegí una ejecución para ver los resultados por versión de Java. Podés descargar los informes durante 14 días. Descomprimí el archivo y abrí `site/jacoco/index.html` para explorar la cobertura por paquete y clase. Los resultados de JUnit están en `surefire-reports`. Si falla una prueba, el informe de cobertura puede ser parcial.
+
+Para repetir la verificación local, copiá solo `pom.xml` y `src` a una carpeta temporal vacía fuera del repositorio. Desde esa carpeta ejecutá `mvn -B -ntp -Pcobertura clean verify` y abrí `target/site/jacoco/index.html`. Así conservás los archivos de `target` que todavía están bajo seguimiento en Git. El perfil `cobertura` es opcional y no exige un porcentaje mínimo.
 
 ## Archivos de trabajo
 
