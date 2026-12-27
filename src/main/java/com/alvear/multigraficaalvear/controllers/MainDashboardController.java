@@ -8,15 +8,10 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
-import javafx.stage.FileChooser;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 
-import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -35,10 +30,18 @@ public class MainDashboardController {
     @FXML private BorderPane marco;
     @FXML private Button btnActualizaciones;
     private PanelActualizaciones panel;
+    private CoordinadorRespaldos respaldos;
 
     public void configurarActualizaciones(Actualizador servicio) {
+        respaldos = new CoordinadorRespaldos(servicio == null ? "1.1.0" : servicio.version(),
+                Actualizador.enCasa() || (servicio != null && servicio.pruebaWeb()), mensaje -> {
+                    if (btnRespaldo.getGraphic().lookup(".detalle-tarjeta") instanceof Label l) l.setText(mensaje);
+                    btnRespaldo.setAccessibleText("Respaldar datos. " + mensaje);
+                });
         panel = new PanelActualizaciones(marco, btnActualizaciones, servicio, this::cambiosPendientes);
     }
+
+    public void detener() { if (respaldos != null) respaldos.detener(); }
 
     public void iniciarActualizaciones() { panel.iniciar(); }
     public boolean resumenDisponible() { return resumen.isVisible(); }
@@ -163,6 +166,10 @@ public class MainDashboardController {
     }
 
     @FXML private void volverAlMenu() {
+        if (respaldos != null) {
+            if (respaldos.ocupado()) return;
+            respaldos.observar(null);
+        }
         if (pagoEnCurso() && !confirmarDescarte("Hay un pago sin registrar.", "Volver y descartar")) return;
         marco.setCenter(inicio);
         activa = null;
@@ -194,10 +201,11 @@ public class MainDashboardController {
     }
 
     public boolean confirmarSalida() {
-        if (panel != null && panel.ocupado()) return false;
+        if ((panel != null && panel.ocupado()) || (respaldos != null && respaldos.ocupado())) return false;
         var pendientes = cambiosPendientes();
-        return pendientes.isEmpty() || confirmarDescarte(
-                "Hay cambios en " + String.join(", ", pendientes) + ". Cancelá para revisarlos.", "Salir y descartar");
+        if (!pendientes.isEmpty() && !confirmarDescarte(
+                "Hay cambios en " + String.join(", ", pendientes) + ". Cancelá para revisarlos.", "Salir y descartar")) return false;
+        return respaldos == null || respaldos.alSalir(ventana());
     }
 
     private Window ventana() { return marco.getScene().getWindow(); }
@@ -215,22 +223,10 @@ public class MainDashboardController {
     }
 
     @FXML private void respaldarBaseDeDatos() {
-        var selector = new FileChooser();
-        selector.setTitle("Guardar copia de seguridad");
-        selector.setInitialFileName("Multigrafica_Backup_" + LocalDate.now() + ".db");
-        selector.getExtensionFilters().add(new FileChooser.ExtensionFilter("Base de datos (*.db)", "*.db"));
-        try {
-            File archivo = selector.showSaveDialog(ventana());
-            if (archivo == null) return;
-            Path origen = Path.of("multigrafica.db");
-            if (archivo.exists() && Files.isSameFile(origen, archivo.toPath())) {
-                avisar(Alert.AlertType.WARNING, "Respaldo", "Elegí un archivo distinto de la base en uso.");
-                return;
-            }
-            Files.copy(origen, archivo.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            avisar(Alert.AlertType.INFORMATION, "Respaldo guardado", "Se guardó la copia en:\n" + archivo.getAbsolutePath());
-        } catch (IOException | RuntimeException e) {
-            avisar(Alert.AlertType.ERROR, "Error al respaldar", "No se pudo guardar la copia.\n" + e.getMessage());
-        }
+        abrir("Respaldos", false, c -> ((RespaldosController)c).abrir(respaldos, this::cambiosPendientes, () -> {
+            // No permitir que un formulario ni su historial reintroduzcan registros de la base anterior.
+            borradores.clear();
+            volverAlMenu();
+        }));
     }
 }

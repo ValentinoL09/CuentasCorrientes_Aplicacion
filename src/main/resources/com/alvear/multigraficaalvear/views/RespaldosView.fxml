@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.image.*?>
+<?import javafx.scene.layout.*?>
+<ScrollPane xmlns="http://javafx.com/javafx/19" xmlns:fx="http://javafx.com/fxml/1"
+    fx:controller="com.alvear.multigraficaalvear.controllers.RespaldosController"
+    fx:id="vista" fitToWidth="true" fitToHeight="true" focusTraversable="false"
+    styleClass="ventas,cuentas,respaldos"
+    stylesheets="@../css/ventas.css,@../css/cuentas.css,@../css/respaldos.css">
+    <StackPane alignment="TOP_CENTER">
+        <VBox minWidth="884" maxWidth="1300" maxHeight="910" styleClass="contenido">
+            <HBox spacing="12" alignment="CENTER_LEFT">
+                <StackPane styleClass="icono-titulo">
+                    <ImageView fitHeight="26" fitWidth="26" preserveRatio="true">
+                        <image><Image url="@../images/menu/respaldo.png"/></image>
+                    </ImageView>
+                </StackPane>
+                <Label text="Respaldos" styleClass="titulo"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="btnAbrir" text="Abrir copia" styleClass="accion-venta,limpiar" onAction="#abrirCopia"/>
+                <Button fx:id="btnConfigurar" text="Configurar" styleClass="accion-venta,limpiar" onAction="#configurar"/>
+                <Button fx:id="btnRespaldar" text="Respaldar ahora" styleClass="accion-venta,confirmar" onAction="#respaldar"/>
+            </HBox>
+            <HBox fx:id="aviso" visible="false" managed="false" styleClass="aviso-respaldo" alignment="CENTER_LEFT" spacing="12">
+                <Label fx:id="mensaje" maxWidth="Infinity" wrapText="true" HBox.hgrow="ALWAYS"/>
+                <Button text="Cerrar" onAction="#cerrarAviso" styleClass="enlace"/>
+            </HBox>
+            <GridPane VBox.vgrow="ALWAYS" styleClass="columnas">
+                <columnConstraints>
+                    <ColumnConstraints percentWidth="36"/>
+                    <ColumnConstraints percentWidth="64"/>
+                </columnConstraints>
+                <rowConstraints><RowConstraints vgrow="ALWAYS"/></rowConstraints>
+                <VBox styleClass="bloque" minWidth="0">
+                    <HBox styleClass="filtros" spacing="8" alignment="CENTER_LEFT">
+                        <Label text="Historial" styleClass="subtitulo"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <ComboBox fx:id="tipo" accessibleText="Filtrar respaldos por tipo" styleClass="orden"/>
+                    </HBox>
+                    <ListView fx:id="listaCopias" minHeight="90" minWidth="0" VBox.vgrow="ALWAYS" accessibleText="Historial de respaldos">
+                        <placeholder><Label text="Sin copias para mostrar" styleClass="secundario"/></placeholder>
+                    </ListView>
+                    <HBox styleClass="pie-lista" alignment="CENTER_LEFT">
+                        <Label fx:id="agenda" styleClass="secundario" minWidth="0"/>
+                    </HBox>
+                </VBox>
+                <StackPane GridPane.columnIndex="1" minWidth="0" styleClass="bloque">
+                    <Label fx:id="vacio" text="Cargando el historial…" wrapText="true" styleClass="ayuda"/>
+                    <VBox fx:id="ficha" minWidth="0" visible="false" managed="false">
+                        <HBox styleClass="franja" alignment="CENTER_LEFT" spacing="16">
+                            <StackPane fx:id="placa" styleClass="placa"/>
+                            <VBox HBox.hgrow="ALWAYS" minWidth="0" spacing="5" alignment="CENTER_LEFT">
+                                <Label fx:id="fecha" styleClass="saldo"/>
+                                <Label fx:id="origen" styleClass="leyenda-saldo"/>
+                            </VBox>
+                            <Label fx:id="sello" styleClass="sello" minWidth="-Infinity"/>
+                        </HBox>
+                        <VBox styleClass="interior" VBox.vgrow="ALWAYS">
+                            <VBox spacing="5">
+                                <Label text="Contenido de la copia" styleClass="negrita"/>
+                                <Label fx:id="nombre" styleClass="secundario" minWidth="0"/>
+                            </VBox>
+                            <HBox fx:id="metricas" styleClass="metricas" alignment="CENTER_LEFT"/>
+                            <VBox spacing="3">
+                                <Label text="Ubicaciones" styleClass="negrita"/>
+                                <VBox fx:id="ubicaciones" minWidth="0"/>
+                            </VBox>
+                            <Label fx:id="estado" styleClass="secundario" minWidth="0" wrapText="true"/>
+                            <Region VBox.vgrow="ALWAYS" minHeight="0"/>
+                            <HBox alignment="CENTER_LEFT" spacing="9" styleClass="pie-ficha">
+                                <Button fx:id="btnVerificar" text="Verificar copia" styleClass="accion-venta,limpiar" onAction="#verificar"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Button fx:id="btnRevisar" text="Revisar recuperación" styleClass="accion-venta,limpiar,revisar" onAction="#revisar"/>
+                            </HBox>
+                        </VBox>
+                    </VBox>
+                </StackPane>
+            </GridPane>
+        </VBox>
+    </StackPane>
+</ScrollPane>

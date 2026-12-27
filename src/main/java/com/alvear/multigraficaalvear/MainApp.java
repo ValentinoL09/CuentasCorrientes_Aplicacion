@@ -14,6 +14,7 @@ import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 public class MainApp extends Application {
+    private MainDashboardController menu;
     @Override
     public void start(Stage ventana) {
         try {
@@ -26,7 +27,7 @@ public class MainApp extends Application {
             var pantalla = Screen.getPrimary().getVisualBounds();
             Scene scene = new Scene(loader.load(), Math.min(1280, pantalla.getWidth() - 24),
                     Math.min(820, pantalla.getHeight() - 56));
-            MainDashboardController menu = loader.getController();
+            menu = loader.getController();
             menu.configurarActualizaciones(actualizador);
             ventana.setTitle("Multigráfica Alvear" + (actualizador == null ? "" :
                     " · " + actualizador.version() + (Actualizador.enCasa() ? " · PRUEBA EN CASA" : actualizador.demo() ? " · DEMO" : "")));
@@ -64,6 +65,7 @@ public class MainApp extends Application {
 
     @Override
     public void stop() {
+        if (menu != null) menu.detener();
         DatabaseConnection.getInstance().disconnect();
     }
 

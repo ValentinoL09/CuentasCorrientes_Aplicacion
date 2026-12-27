@@ -1,0 +1,80 @@
+.respaldos .filtros { -fx-padding:16 18; }
+.respaldos .orden { -fx-pref-width:168; -fx-min-height:36; -fx-background-color:white; }
+.respaldos .orden:hover { -fx-background-color:#f1ecff; }
+.respaldos .pie-lista { -fx-padding:12 18; -fx-background-color:white; }
+.respaldos .pie-lista .label { -fx-graphic-text-gap:11; -fx-font-size:12; }
+.respaldos #listaCopias .list-cell:filled { -fx-cursor:hand; -fx-padding:0 16; }
+.respaldos #listaCopias .list-cell:filled:hover { -fx-background-color:#f7f4ff; }
+.respaldos #listaCopias .list-cell:filled:selected {
+    -fx-background-color:#efe9ff; -fx-padding:0 16 0 12;
+    -fx-border-color:#e0d5f7 transparent transparent #6131c4; -fx-border-width:1 0 0 4;
+}
+.respaldos #listaCopias .list-cell:filled:selected .negrita { -fx-text-fill:#6131c4; }
+.respaldos #listaCopias .negrita { -fx-font-size:13.5; }
+.respaldos #listaCopias .secundario { -fx-font-size:12; }
+.respaldos .baldosa {
+    -fx-min-width:36; -fx-pref-width:36; -fx-max-width:36; -fx-min-height:36;
+    -fx-pref-height:36; -fx-max-height:36; -fx-background-radius:11;
+}
+.respaldos .verde { -fx-background-color:#e4f8f1; }
+.respaldos .azul { -fx-background-color:#e6efff; }
+.respaldos .lila { -fx-background-color:#f0e9ff; }
+.respaldos .ambar { -fx-background-color:#fff1d4; }
+.respaldos .list-cell:selected .baldosa { -fx-background-color:white; }
+.respaldos .azul .trazo { -fx-stroke:#295ac9; }
+.respaldos .verde .trazo, .respaldos .svg-ok { -fx-stroke:#00806c; }
+.respaldos .ambar .trazo, .respaldos .svg-aviso { -fx-stroke:#a05c0d; }
+.respaldos .lila .trazo { -fx-stroke:#6435c6; }
+.respaldos .svg-siguiente { -fx-stroke:#9785b3; }
+.respaldos .franja {
+    -fx-padding:22 24; -fx-background-color:linear-gradient(to right,#30194c,#53257a);
+}
+.respaldos .franja .leyenda-saldo { -fx-font-size:13; -fx-text-fill:#e3d9f7; }
+.respaldos .placa {
+    -fx-min-width:49; -fx-min-height:49; -fx-background-radius:13; -fx-background-color:#ffffff22;
+}
+.respaldos .placa .trazo { -fx-stroke:white; -fx-stroke-width:1.8; -fx-scale-x:1.1; -fx-scale-y:1.1; }
+.respaldos .interior { -fx-padding:18 24 20; -fx-spacing:15; }
+.respaldos .metricas { -fx-background-color:#f9f8fd; -fx-background-radius:12; -fx-border-radius:12;
+    -fx-border-color:#e4def1; -fx-padding:15 0; }
+.respaldos .metrica-borde, .respaldos .metrica { -fx-padding:0 20; }
+.respaldos .metrica-borde { -fx-border-width:0 0 0 1; -fx-border-color:#e4def1; }
+.respaldos .valor { -fx-font-size:23; -fx-font-weight:bold; }
+.respaldos .ubicacion { -fx-padding:11 0; -fx-border-color:#ece8f5; -fx-border-width:0 0 1; }
+.respaldos .ubicacion .negrita { -fx-font-size:13.5; }
+.respaldos .sello { -fx-font-weight:bold; -fx-font-size:12; -fx-background-radius:8;
+    -fx-padding:6 11; -fx-graphic-text-gap:6; }
+.respaldos .sello .trazo { -fx-scale-x:.79; -fx-scale-y:.79; }
+.respaldos .correcta { -fx-background-color:#e4f8f1; -fx-text-fill:#007661; }
+.respaldos .pendiente { -fx-background-color:#fff1d4; -fx-text-fill:#925411; }
+.respaldos .franja .correcta { -fx-background-color:#1cbda43d; -fx-text-fill:#b9ffea; }
+.respaldos .franja .correcta .trazo { -fx-stroke:#b9ffea; }
+.respaldos .franja .pendiente { -fx-background-color:#fff1d4; -fx-text-fill:#925411; }
+.respaldos .pie-ficha { -fx-border-width:1 0 0; -fx-border-color:#e3def1; -fx-padding:16 0 0; }
+.respaldos .revisar { -fx-background-color:#f5f1ff; -fx-text-fill:#6030bc; }
+.respaldos .revisar .trazo { -fx-stroke:#6030bc; }
+.respaldos .revisar:hover { -fx-background-color:#ece4ff; }
+.respaldos .aviso-respaldo { -fx-background-radius:10; -fx-background-color:#e4f8f1; -fx-padding:10 16; }
+.respaldos .aviso-respaldo .label { -fx-text-fill:#006550; -fx-font-size:13; }
+.respaldos .aviso-respaldo:problema { -fx-background-color:#fff1d4; }
+.respaldos .aviso-respaldo:problema .label { -fx-text-fill:#8c4a0d; }
+.respaldos:compacta .interior { -fx-padding:11 16 13; -fx-spacing:7; }
+.respaldos:compacta .franja { -fx-padding:10 16; }
+.respaldos:compacta .metricas { -fx-padding:6 0; }
+.respaldos:compacta .ubicacion { -fx-padding:5 0; }
+.respaldos:compacta .pie-ficha { -fx-padding:9 0 0; }
+.respaldos:compacta .filtros { -fx-padding:10; }
+.respaldos:compacta .valor { -fx-font-size:20; }
+.respaldos:compacta .orden { -fx-pref-width:158; }
+.respaldos:compacta .pie-lista { -fx-padding:10; }
+.dialogo-cliente .opcion-copia {
+    -fx-background-color:white; -fx-background-radius:9; -fx-border-color:#ded6ee;
+    -fx-border-radius:9; -fx-cursor:hand; -fx-pref-height:39;
+}
+.dialogo-cliente .opcion-copia:hover, .dialogo-cliente .opcion-copia:showing { -fx-background-color:#f3efff; }
+.dialogo-cliente .opcion-copia .arrow { -fx-background-color:#6538bc; }
+.dialogo-cliente .opcion-copia .list-cell { -fx-background-color:transparent; -fx-font-size:13; }
+.dialogo-cliente .comparacion { -fx-background-radius:12; -fx-background-color:#faf9fd;
+    -fx-border-color:#e3def1; -fx-border-radius:12; -fx-padding:12 17; }
+.dialogo-cliente .despues .label { -fx-text-fill:#5f2fb3; -fx-font-weight:bold; }
+.dialogo-cliente .comparacion .etiqueta { -fx-padding:0 0 4; }
