@@ -1,10 +1,14 @@
 package com.alvear.multigraficaalvear.daos;
 
 import com.alvear.multigraficaalvear.config.DatabaseInitializer;
+import com.alvear.multigraficaalvear.respaldos.GestorRespaldos;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -103,5 +107,44 @@ class CajaDiariaTest {
         assertThrows(SQLException.class, () -> caja.consultar(dia, dia));
         assertThrows(IllegalArgumentException.class, () -> caja.consultar(null, dia));
         assertThrows(IllegalArgumentException.class, () -> caja.consultar(dia, LocalDate.now().plusDays(1)));
+    }
+
+    @Test void recuperaAnticipoHistoricoSinDuplicarCobros(@TempDir Path raiz) throws Exception {
+        var gestor = new GestorRespaldos(raiz, "1.1.0", false);
+        try (var db = DriverManager.getConnection("jdbc:sqlite:" + raiz.resolve("multigrafica.db"));
+             var st = db.createStatement()) {
+            DatabaseInitializer.initializeDatabase(db);
+            st.executeUpdate("INSERT INTO clientes(nombre_empresa) VALUES('Prueba')");
+            st.executeUpdate("""
+                    INSERT INTO ventas(cliente_id,fecha,monto_total,monto_recibido)
+                    VALUES(1,'2025-03-10',100000,60000)
+                    """);
+            st.executeUpdate("""
+                    INSERT INTO pagos_cuenta_corriente(venta_id,fecha,monto_pagado)
+                    VALUES(1,'2025-03-11',20000)
+                    """);
+            var copia = gestor.manual(raiz.resolve("historica.db"));
+            st.executeUpdate("UPDATE ventas SET monto_recibido=20000");
+            var previa = gestor.recuperar(gestor.revisar(copia.local()));
+            assertEquals(GestorRespaldos.Tipo.PREVIA, previa.tipo());
+            assertTrue(Files.isRegularFile(previa.local()));
+
+            var ventas = new VentaDAO(db);
+            assertEquals(dia, ventas.obtenerTodas().get(0).getFecha());
+            assertEquals(4_000_000L, ventas.saldosPorCliente().get(1));
+            var restaurada = new CajaDAO(db);
+            assertEquals(4_000_000L, restaurada.consultar(dia, dia).cobrado());
+            assertEquals(2_000_000L, restaurada.consultar(dia.plusDays(1), dia.plusDays(1)).cobrado());
+            var cierre = restaurada.consultar(dia, dia.plusDays(1));
+            assertEquals(new Resumen(100000, 40000, 60000), cierre.resumen());
+            var venta = cierre.movimientos().get(0).venta();
+            assertEquals(4_000_000L, venta.saldo());
+            assertEquals(2, venta.abonos().size());
+            assertEquals(new Abono(0, dia, 4_000_000L, true), venta.abonos().get(0));
+            assertEquals(1, gestor.revisar(copia.local()).actual().pagos());
+
+            gestor.recuperar(gestor.revisar(previa.local()));
+            assertEquals(8_000_000L, ventas.saldosPorCliente().get(1));
+        }
     }
 }

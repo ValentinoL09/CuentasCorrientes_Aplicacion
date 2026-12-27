@@ -20,6 +20,7 @@ final class Recuperacion {
             if (!huella(tmp).equals(revision.hash())) throw new IOException("La copia cambió. Volvé a revisarla.");
             if (!comprobar(tmp,prueba).equals(revision.copia()))
                 throw new IOException("Los datos de la copia cambiaron.");
+            validarParaRecuperar(tmp);
             try (var origen=abrir(tmp,true); var destino=abrir(activa,false);
                  var leer=origen.createStatement(); var escribir=destino.createStatement()) {
                 leer.execute("PRAGMA trusted_schema=OFF");

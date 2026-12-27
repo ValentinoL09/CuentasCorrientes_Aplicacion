@@ -261,6 +261,7 @@ public final class GestorRespaldos {
 
     public synchronized Revision revisar(Path p) throws Exception {
         var c=verificarCopia(p);
+        validarParaRecuperar(p);
         String marca=cambios(base);
         try (var db=abrir(base,true);var st=db.createStatement()) {
             esquema(st,prueba,false);

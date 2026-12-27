@@ -122,4 +122,11 @@ final class Comprobacion {
             return totales(st);
         }
     }
+
+    static void validarParaRecuperar(Path archivo) throws SQLException {
+        try (var db = abrir(archivo, true); var st = db.createStatement()) {
+            st.execute("PRAGMA trusted_schema=OFF");
+            ValidadorRecuperacion.validar(st);
+        }
+    }
 }
