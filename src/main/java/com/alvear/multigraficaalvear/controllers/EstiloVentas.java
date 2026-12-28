@@ -95,8 +95,12 @@ final class EstiloVentas {
     }
 
     static void estado(Label l, long total, long pago) {
+        estado(l, new CobroVenta(total, pago));
+    }
+
+    static void estado(Label l, CobroVenta cobro) {
         l.setMinWidth(Region.USE_PREF_SIZE);
-        var estado = EntradaHistorial.Estado.calcular(total, pago);
+        var estado = EntradaHistorial.Estado.de(cobro);
         l.setText(estado.etiqueta);
         l.getStyleClass().setAll("label", "insignia", estado.estilo);
     }

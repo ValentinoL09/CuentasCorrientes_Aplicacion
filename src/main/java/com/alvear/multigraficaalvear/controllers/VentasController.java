@@ -5,6 +5,9 @@ import com.alvear.multigraficaalvear.controllers.EntradaHistorial.Estado;
 import com.alvear.multigraficaalvear.models.*;
 import com.alvear.multigraficaalvear.utils.FormatoUtil;
 import com.alvear.multigraficaalvear.utils.Importes;
+import com.alvear.multigraficaalvear.ventas.CarritoVenta;
+import com.alvear.multigraficaalvear.ventas.ReglasVenta;
+import com.alvear.multigraficaalvear.ventas.ServicioVentas;
 
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -47,11 +50,13 @@ public class VentasController implements Formulario {
     @FXML private TableView<DetalleVenta> tblCarrito, tblDetalleHistorial;
     @FXML private TableView<Venta> tblHistorial;
 
-    private final ClienteDAO clienteDAO = new ClienteDAO();
-    private final ServicioDAO servicioDAO = new ServicioDAO();
-    private final VentaDAO ventaDAO = new VentaDAO();
-    private final DetalleVentaDAO detalleDAO = new DetalleVentaDAO();
-    private final ObservableList<DetalleVenta> carrito = FXCollections.observableArrayList();
+    private final ClienteDAO clienteDAO;
+    private final ServicioDAO servicioDAO;
+    private final VentaDAO ventaDAO;
+    private final DetalleVentaDAO detalleDAO;
+    private final ServicioVentas ventas;
+    private final ObservableList<DetalleVenta> filas = FXCollections.observableArrayList();
+    private final CarritoVenta carrito = new CarritoVenta(filas);
     private List<EntradaHistorial> historial = List.of();
     private final ToggleGroup estadoHistorial = new ToggleGroup();
     private final Label sinVentas = texto("No hay ventas para mostrar.", "secundario");
@@ -63,6 +68,18 @@ public class VentasController implements Formulario {
     private boolean recargando;
     private LocalDate fechaInicial;
     private long totalCentavos;
+
+    public VentasController() {
+        this(new ClienteDAO(), new ServicioDAO(), new VentaDAO(), new DetalleVentaDAO());
+    }
+
+    VentasController(ClienteDAO clientes, ServicioDAO servicios, VentaDAO ventas, DetalleVentaDAO detalles) {
+        this.clienteDAO = clientes;
+        this.servicioDAO = servicios;
+        this.ventaDAO = ventas;
+        this.detalleDAO = detalles;
+        this.ventas = new ServicioVentas(ventas::registrar);
+    }
 
     @FXML private void initialize() {
         iconoVentas.getChildren().add(ComponentesInicio.icono("ventas-claro",26));
@@ -90,7 +107,7 @@ public class VentasController implements Formulario {
         dpFechaVenta.setDayCellFactory(p -> new DateCell() {
             @Override public void updateItem(LocalDate date, boolean empty) {
                 super.updateItem(date,empty);
-                setDisable(empty || date==null || date.isAfter(LocalDate.now()));
+                setDisable(empty || !ReglasVenta.fechaValida(date, LocalDate.now()));
             }
         });
         dpFechaVenta.setOnAction(e -> actualizarCobro());
@@ -154,7 +171,7 @@ public class VentasController implements Formulario {
     }
 
     private void configurarCarrito() {
-        tblCarrito.setItems(carrito);
+        tblCarrito.setItems(filas);
         tblCarrito.setFixedCellSize(58);
         tblCarrito.setPlaceholder(texto("Elegí un servicio y tocá Agregar para empezar.","secundario"));
         columna(tblCarrito,"Servicio",350,"izquierda",d -> {
@@ -165,7 +182,7 @@ public class VentasController implements Formulario {
         });
         columna(tblCarrito,"Cantidad",100,"centro",d -> new Label(Integer.toString(d.getCantidad())));
         columna(tblCarrito,"Precio unitario",160,"derecha",d -> importe(d.getPrecioUnitario()));
-        columna(tblCarrito,"Subtotal",150,"derecha",d -> texto(dinero(Importes.centavos(d.getSubtotal())),"negrita"));
+        columna(tblCarrito,"Subtotal",150,"derecha",d -> texto(dinero(d.subtotalCentavos()),"negrita"));
         columna(tblCarrito,"",98,"centro",this::acciones);
         ajustar(tblCarrito,.37,.14,.21,.17,.11);
     }
@@ -178,8 +195,8 @@ public class VentasController implements Formulario {
         quitar.getStyleClass().add("quitar-item");
         quitar.setOnAction(e -> {
             if (confirmar("¿Quitar este servicio?", d.getNombreServicio() + "   ·   "
-                    + dinero(Importes.centavos(d.getSubtotal())), "Quitar servicio")) {
-                carrito.remove(d);
+                    + dinero(d.subtotalCentavos()), "Quitar servicio")) {
+                carrito.quitar(d);
                 actualizarTotal();
             }
         });
@@ -212,7 +229,7 @@ public class VentasController implements Formulario {
         });
         columna(tblHistorial,"Estado",110,"centro",v -> {
             var l = new Label();
-            estado(l,Importes.centavos(v.getMontoTotal()), Importes.centavos(v.getMontoRecibido()));
+            estado(l, v.cobro());
             return l;
         });
         columna(tblHistorial,"Total",125,"derecha",v -> texto(dinero(Importes.centavos(v.getMontoTotal())),"negrita"));
@@ -290,11 +307,11 @@ public class VentasController implements Formulario {
         histFecha.setText(v==null?"":FECHA.format(v.getFecha()));
         histTotal.setText(v==null?"—":dinero(Importes.centavos(v.getMontoTotal())));
         histRecibido.setText(v==null?"—":dinero(Importes.centavos(v.getMontoRecibido())));
-        histSaldo.setText(v==null?"—":dinero(Importes.centavos(v.getSaldoPendiente())));
+        histSaldo.setText(v==null?"—":dinero(v.cobro().saldo()));
         histNota.setText(v==null?"":Objects.toString(v.getDetalle(),""));
         histEstado.setVisible(v!=null);
         if (v==null) return;
-        estado(histEstado,Importes.centavos(v.getMontoTotal()),Importes.centavos(v.getMontoRecibido()));
+        estado(histEstado, v.cobro());
         try {
             tblDetalleHistorial.getItems().setAll(detalleDAO.listarPorVenta(v.getId()));
         } catch (SQLException e) { aviso("No se pudieron cargar los artículos de la venta #"+v.getId()+"."); }
@@ -320,7 +337,7 @@ public class VentasController implements Formulario {
     }
 
     @Override public boolean hayCambios() {
-        return !carrito.isEmpty() || cmbCliente.getValue()!=null || cliente.hayTexto() || sinAgregar()
+        return !filas.isEmpty() || cmbCliente.getValue()!=null || cliente.hayTexto() || sinAgregar()
                 || !txtDetalle.getText().isBlank() || !txtMontoRecibido.getText().isBlank()
                 || !Objects.equals(fechaInicial,dpFechaVenta.getValue());
     }
@@ -329,31 +346,9 @@ public class VentasController implements Formulario {
     @FXML private void restar() { cambiarCantidad(-1); }
     private void cambiarCantidad(int cambio) {
         try {
-            int valor = txtCantidad.getText().isBlank()?0:cantidad(txtCantidad.getText());
-            txtCantidad.setText(Integer.toString(Math.max(1,Math.addExact(valor,cambio))));
+            int cantidad = CarritoVenta.cambiarCantidad(txtCantidad.getText(), cambio);
+            txtCantidad.setText(Integer.toString(cantidad));
         } catch (IllegalArgumentException | ArithmeticException e) { aviso("Revisá la cantidad ingresada."); }
-    }
-
-    private static int cantidad(String valor) {
-        if (!valor.strip().matches("[0-9]+")) throw new IllegalArgumentException("La cantidad debe ser un número entero.");
-        try {
-            int n = Integer.parseInt(valor.strip());
-            if (n>0) return n;
-        } catch (NumberFormatException ignored) { }
-        throw new IllegalArgumentException("Ingresá una cantidad válida mayor a cero.");
-    }
-
-    private DetalleVenta prepararItem(int id, String nombre, String unidades, String unitario, int reemplazo) {
-        double precio;
-        try { precio = Importes.leer(unitario.strip()); }
-        catch (NumberFormatException e) { throw new IllegalArgumentException("Revisá el precio. Usá coma para los centavos."); }
-        var item = new DetalleVenta(0,id,cantidad(unidades),precio);
-        item.setNombreServicio(nombre);
-        var copia = new ArrayList<>(carrito);
-        if (reemplazo<0) copia.add(item);
-        else copia.set(reemplazo,item);
-        VentaDAO.calcularTotal(copia);
-        return item;
     }
 
     @FXML private void agregarAlCarrito() {
@@ -366,8 +361,8 @@ public class VentasController implements Formulario {
                 txtPrecio.requestFocus();
                 return;
             }
-            carrito.add(prepararItem(s.getId(),s.getNombre(),txtCantidad.getText(),txtPrecio.getText(),-1));
-            tblCarrito.scrollTo(carrito.size()-1);
+            carrito.agregar(s, txtCantidad.getText(), txtPrecio.getText());
+            tblCarrito.scrollTo(filas.size()-1);
             limpiarServicio();
             actualizarTotal();
             servicio.enfocar();
@@ -381,30 +376,27 @@ public class VentasController implements Formulario {
     }
 
     private void actualizarTotal() {
-        totalCentavos = Importes.centavos(VentaDAO.calcularTotal(carrito));
+        totalCentavos = carrito.total();
         lblTotal.setText(dinero(totalCentavos));
-        lblCantidad.setText(Integer.toString(carrito.size()));
+        lblCantidad.setText(Integer.toString(filas.size()));
         actualizarCobro();
     }
 
-    private long recibido() {
-        String valor = txtMontoRecibido.getText().strip();
-        if (valor.isEmpty()) return 0;
-        try { return Importes.validar(Importes.leer(valor)); }
-        catch (IllegalArgumentException e) { return -1; }
+    private CobroVenta cobroActual() {
+        return CobroVenta.desdeTexto(totalCentavos, txtMontoRecibido.getText());
     }
 
     private void actualizarCobro() {
-        long pago = recibido();
-        boolean valido = pago>=0 && pago<=totalCentavos;
-        estado(lblEstado,totalCentavos,pago);
-        lblSaldo.setText(valido ? dinero(totalCentavos-pago) : "—");
+        var cobro = cobroActual();
+        boolean valido = cobro.valido();
+        estado(lblEstado, cobro);
+        lblSaldo.setText(valido ? dinero(cobro.saldo()) : "—");
         lblAviso.setVisible(!valido);
-        lblAviso.setText(pago<0 ? "Revisá el monto recibido. Usá coma para los centavos."
+        lblAviso.setText(cobro.recibido() < 0 ? "Revisá el monto recibido. Usá coma para los centavos."
                 : "El monto recibido no puede superar el total de esta venta.");
         txtMontoRecibido.getParent().pseudoClassStateChanged(PseudoClass.getPseudoClass("error"),!valido);
-        btnUsarTotal.setDisable(carrito.isEmpty());
-        btnFinalizar.setDisable(carrito.isEmpty() || !valido);
+        btnUsarTotal.setDisable(filas.isEmpty());
+        btnFinalizar.setDisable(filas.isEmpty() || !valido);
     }
 
     @FXML private void usarTotal() { txtMontoRecibido.setText(Importes.formato(totalCentavos/100.0)); }
@@ -421,13 +413,13 @@ public class VentasController implements Formulario {
         txtDetalle.clear();
         fechaInicial = LocalDate.now();
         dpFechaVenta.setValue(fechaInicial);
-        carrito.clear();
+        carrito.vaciar();
         actualizarTotal();
     }
 
 
     private void editar(DetalleVenta fila) {
-        int indice = carrito.indexOf(fila);
+        int indice = filas.indexOf(fila);
         if (indice<0) return;
         var unidades = new TextField(Integer.toString(fila.getCantidad()));
         var precio = new TextField(Importes.formato(fila.getPrecioUnitario()));
@@ -449,8 +441,8 @@ public class VentasController implements Formulario {
         var aceptar = dlg.getDialogPane().lookupButton(aplicar);
         Runnable revisar = () -> {
             try {
-                var item = prepararItem(fila.getServicioId(),fila.getNombreServicio(),unidades.getText(),precio.getText(),indice);
-                subtotal.setText("Subtotal    "+dinero(Importes.centavos(item.getSubtotal())));
+                var item = carrito.simularEdicion(indice, unidades.getText(), precio.getText());
+                subtotal.setText("Subtotal    "+dinero(item.subtotalCentavos()));
                 error.setVisible(false);
                 aceptar.setDisable(false);
             } catch (IllegalArgumentException e) {
@@ -464,7 +456,7 @@ public class VentasController implements Formulario {
         precio.textProperty().addListener((o,a,b) -> revisar.run());
         revisar.run();
         if (dlg.showAndWait().orElse(cancelar)==aplicar) {
-            carrito.set(indice,prepararItem(fila.getServicioId(),fila.getNombreServicio(),unidades.getText(),precio.getText(),indice));
+            carrito.editar(indice, unidades.getText(), precio.getText());
             actualizarTotal();
         }
     }
@@ -473,30 +465,17 @@ public class VentasController implements Formulario {
         cliente.resolverExacto();
         Cliente c = cmbCliente.getValue();
         if (c==null) { aviso("Elegí un cliente de la lista."); cliente.enfocar(); return; }
-        if (carrito.isEmpty()) { aviso("Agregá un servicio antes de finalizar."); return; }
         LocalDate fecha = dpFechaVenta.getValue();
-        if (fecha==null || fecha.isAfter(LocalDate.now())) { aviso("Revisá la fecha de venta."); return; }
-        if (sinAgregar() && !confirmar("Hay un servicio sin agregar",
-                "Podés cancelar para agregarlo. Si continuás, solo se guardarán los servicios de la tabla.",
-                "Continuar sin agregar")) return;
-        for (var d : carrito) {
-            Servicio s = servicios.get(d.getServicioId());
-            if (s==null || !Objects.equals(s.getNombre(),d.getNombreServicio())) {
-                aviso("El servicio «"+d.getNombreServicio()+"» cambió o ya no está disponible. Quitalo y volvé a elegirlo.");
-                return;
-            }
-        }
-        long pago = recibido();
-        if (pago<0 || pago>totalCentavos) { actualizarCobro(); return; }
-        String resumen = c.getNombreEmpresa()+"  ·  #"+c.getId()+"    |    "+FECHA.format(fecha)
-                +"\n\nTotal de la venta     "+dinero(totalCentavos)
-                +"\nMonto recibido        "+dinero(pago)
-                +"\nSaldo pendiente      "+dinero(totalCentavos-pago);
-        if (!confirmar("Revisar venta",resumen,"Confirmar venta")) return;
-        var v = new Venta(c.getId(),"Venta de "+carrito.size()+" items",totalCentavos/100.0,
-                pago/100.0,fecha,txtDetalle.getText());
         try {
-            ventaDAO.registrar(v,carrito);
+            ServicioVentas.validarCabecera(filas, fecha);
+            if (sinAgregar() && !confirmar("Hay un servicio sin agregar",
+                    "Podés cancelar para agregarlo. Si continuás, solo se guardarán los servicios de la tabla.",
+                    "Continuar sin agregar")) return;
+            if (!cobroActual().valido()) { actualizarCobro(); return; }
+            var preparada = ventas.preparar(c.getId(), fecha, txtDetalle.getText(),
+                    txtMontoRecibido.getText(), filas, servicios);
+            if (!confirmarVenta(c, fecha, preparada.cobro())) return;
+            ventas.registrar(preparada);
         } catch (IllegalArgumentException e) { aviso(e.getMessage()); return; }
         catch (SQLException e) {
             e.printStackTrace();
@@ -507,6 +486,14 @@ public class VentasController implements Formulario {
         actualizarSaldos();
         dialogo("Venta registrada",new Label("La venta de "+c.getNombreEmpresa()+" se guardó correctamente."),ButtonType.OK)
                 .showAndWait();
+    }
+
+    private boolean confirmarVenta(Cliente cliente, LocalDate fecha, CobroVenta cobro) {
+        String resumen = cliente.getNombreEmpresa()+"  ·  #"+cliente.getId()+"    |    "+FECHA.format(fecha)
+                +"\n\nTotal de la venta     "+dinero(cobro.total())
+                +"\nMonto recibido        "+dinero(cobro.recibido())
+                +"\nSaldo pendiente      "+dinero(cobro.saldo());
+        return confirmar("Revisar venta", resumen, "Confirmar venta");
     }
 
     private Dialog<ButtonType> dialogo(String titulo, Node cuerpo, ButtonType... opciones) {

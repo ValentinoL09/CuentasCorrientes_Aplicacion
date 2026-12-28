@@ -2,11 +2,13 @@ package com.alvear.multigraficaalvear.daos;
 
 import com.alvear.multigraficaalvear.config.DatabaseConnection;
 import com.alvear.multigraficaalvear.config.Transaccion;
+import com.alvear.multigraficaalvear.models.CobroVenta;
 import com.alvear.multigraficaalvear.models.DetalleVenta;
 import com.alvear.multigraficaalvear.models.Pago;
 import com.alvear.multigraficaalvear.models.Venta;
 import com.alvear.multigraficaalvear.models.ResumenInicio;
 import com.alvear.multigraficaalvear.utils.Importes;
+import com.alvear.multigraficaalvear.ventas.ReglasVenta;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -31,32 +33,11 @@ public class VentaDAO {
     }
 
     public static double calcularTotal(List<DetalleVenta> detalles) {
-        long suma = 0;
-        for (DetalleVenta detalle : detalles) {
-            long precio = Importes.validar(detalle.getPrecioUnitario());
-            if (detalle.getCantidad() <= 0 || precio <= 0) {
-                throw new IllegalArgumentException("La cantidad y el precio deben ser mayores a cero.");
-            }
-            try {
-                suma = Math.addExact(suma, Math.multiplyExact(precio, detalle.getCantidad()));
-            } catch (ArithmeticException e) {
-                throw new IllegalArgumentException("El total de la venta es demasiado grande.");
-            }
-        }
-        Importes.validar(suma / 100.0);
-        return suma / 100.0;
+        return ReglasVenta.total(detalles) / 100.0;
     }
 
     public void registrar(Venta venta, List<DetalleVenta> detalles) throws SQLException {
-        if (venta.getFecha() == null || venta.getFecha().isAfter(LocalDate.now())) {
-            throw new IllegalArgumentException("Seleccione una fecha de venta hasta hoy.");
-        }
-        if (detalles.isEmpty() || calcularTotal(detalles) != venta.getMontoTotal()) {
-            throw new IllegalArgumentException("Verifique los artículos y el total de la venta.");
-        }
-        if (Importes.validar(venta.getMontoRecibido()) < 0 || venta.getMontoRecibido() > venta.getMontoTotal()) {
-            throw new IllegalArgumentException("El monto recibido debe estar entre cero y el total de la venta.");
-        }
+        ReglasVenta.validarRegistro(venta, detalles, LocalDate.now());
         Transaccion.ejecutar(connection, () -> {
             int id = insertar(venta);
             DetalleVentaDAO detalleDAO = new DetalleVentaDAO(connection);
@@ -93,7 +74,8 @@ public class VentaDAO {
         String sql = "SELECT cliente_id, monto_total, monto_recibido FROM ventas WHERE monto_total > COALESCE(monto_recibido,0)";
         try (PreparedStatement stmt = connection.prepareStatement(sql); ResultSet rs = stmt.executeQuery()) {
             while (rs.next()) {
-                long saldo = Importes.centavos(rs.getDouble(2)) - Importes.centavos(rs.getDouble(3));
+                long saldo = new CobroVenta(Importes.centavos(rs.getDouble(2)),
+                        Importes.centavos(rs.getDouble(3))).saldo();
                 if (saldo > 0) saldos.merge(rs.getInt(1), saldo, Math::addExact);
             }
         }

@@ -51,8 +51,12 @@ public class Venta {
     public double getMontoRecibido() { return montoRecibido; }
     public void setMontoRecibido(double montoRecibido) { this.montoRecibido = montoRecibido; }
 
+    public CobroVenta cobro() {
+        return new CobroVenta(Importes.centavos(montoTotal), Importes.centavos(montoRecibido));
+    }
+
     public double getSaldoPendiente() {
-        return (Importes.centavos(montoTotal) - Importes.centavos(montoRecibido)) / 100.0;
+        return cobro().saldo() / 100.0;
     }
 
     // Para un abono nuevo el importe anterior es cero.

@@ -1,7 +1,7 @@
 package com.alvear.multigraficaalvear.controllers;
 
+import com.alvear.multigraficaalvear.models.CobroVenta;
 import com.alvear.multigraficaalvear.models.Venta;
-import com.alvear.multigraficaalvear.utils.Importes;
 
 /** Indiza cada venta una vez al abrir el historial, sin consultar la base en cada pulsación. */
 record EntradaHistorial(Venta venta, String texto, Estado estado) {
@@ -16,18 +16,24 @@ record EntradaHistorial(Venta venta, String texto, Estado estado) {
             this.estilo = estilo;
         }
         static Estado calcular(long total, long pago) {
-            if (pago < 0 || pago > total) return INVALIDA;
-            if (total == 0) return VACIA;
-            if (pago == total) return SALDADA;
-            return pago == 0 ? SIN_PAGOS : PARCIAL;
+            return de(new CobroVenta(total, pago));
+        }
+
+        static Estado de(CobroVenta cobro) {
+            return switch (cobro.estado()) {
+                case VACIA -> VACIA;
+                case SIN_PAGOS -> SIN_PAGOS;
+                case PARCIAL -> PARCIAL;
+                case SALDADA -> SALDADA;
+                case INVALIDA -> INVALIDA;
+            };
         }
     }
 
     static EntradaHistorial de(Venta v) {
         String indice = "#" + v.getId() + "\n" + SelectorVenta.normal(v.getNombreCliente())
                 + "\n" + SelectorVenta.normal(v.getDetalle());
-        return new EntradaHistorial(v, indice,
-                Estado.calcular(Importes.centavos(v.getMontoTotal()), Importes.centavos(v.getMontoRecibido())));
+        return new EntradaHistorial(v, indice, Estado.de(v.cobro()));
     }
 
     boolean coincide(String busquedaNormalizada, Estado filtro) {
