@@ -2,8 +2,11 @@ package com.alvear.multigraficaalvear.daos;
 
 import com.alvear.multigraficaalvear.config.DatabaseConnection;
 import com.alvear.multigraficaalvear.config.Transaccion;
+import com.alvear.multigraficaalvear.models.CobroVenta;
 import com.alvear.multigraficaalvear.models.Pago;
 import com.alvear.multigraficaalvear.models.Venta;
+import com.alvear.multigraficaalvear.pagos.ReglasPago;
+import com.alvear.multigraficaalvear.pagos.ServicioPagos;
 import com.alvear.multigraficaalvear.utils.Importes;
 
 import java.sql.Connection;
@@ -15,7 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-public class PagoDAO {
+public class PagoDAO implements ServicioPagos.Registro {
     private final Connection connection;
 
     public PagoDAO() {
@@ -26,28 +29,20 @@ public class PagoDAO {
         this.connection = connection;
     }
 
+    @Override
     public void registrar(Venta venta, Pago pago) throws SQLException {
-        if (pago.getVentaId() != venta.getId() || pago.getFecha() == null
-                || pago.getFecha().isBefore(venta.getFecha()) || pago.getFecha().isAfter(LocalDate.now())) {
-            throw new IllegalArgumentException("La fecha del pago debe estar entre la venta y hoy.");
-        }
-        double recibido = venta.recibidoConCambio(0, pago.getMontoPagado());
+        var cobro = ReglasPago.alta(venta, pago, LocalDate.now());
         Transaccion.ejecutar(connection, () -> {
-            actualizarRecibido(venta, recibido);
+            actualizarRecibido(venta, cobro.recibido() / 100.0);
             insertarMovimiento(pago);
         });
     }
 
-    public void corregirMonto(Venta venta, Pago pago, double nuevoMonto) throws SQLException {
-        if (pago.getVentaId() != venta.getId() || pago.getId() <= 0) {
-            throw new IllegalArgumentException("Seleccione un pago de esta venta.");
-        }
-        if (Importes.validar(nuevoMonto) == Importes.centavos(pago.getMontoPagado())) {
-            throw new IllegalArgumentException("El importe no cambió.");
-        }
-        double recibido = venta.recibidoConCambio(pago.getMontoPagado(), nuevoMonto);
+    @Override
+    public CobroVenta corregirMonto(Venta venta, Pago pago, double nuevoMonto) throws SQLException {
+        var cobro = ReglasPago.correccion(venta, pago, nuevoMonto);
         Transaccion.ejecutar(connection, () -> {
-            actualizarRecibido(venta, recibido);
+            actualizarRecibido(venta, cobro.recibido() / 100.0);
             String sql = """
                     UPDATE pagos_cuenta_corriente SET monto_pagado = ?
                     WHERE id = ? AND venta_id = ? AND monto_pagado = ? AND fecha = ?
@@ -62,6 +57,7 @@ public class PagoDAO {
             }
             auditarCambio(pago, nuevoMonto);
         });
+        return cobro;
     }
 
     // Los importes y la fecha deben seguir siendo los que vio el operador.

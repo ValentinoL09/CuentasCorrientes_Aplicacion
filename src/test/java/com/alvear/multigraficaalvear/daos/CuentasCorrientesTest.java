@@ -4,6 +4,8 @@ import com.alvear.multigraficaalvear.config.DatabaseInitializer;
 import com.alvear.multigraficaalvear.models.DetalleVenta;
 import com.alvear.multigraficaalvear.models.Pago;
 import com.alvear.multigraficaalvear.models.Venta;
+import com.alvear.multigraficaalvear.pagos.GestorBorradores;
+import com.alvear.multigraficaalvear.pagos.ServicioPagos;
 import com.alvear.multigraficaalvear.utils.Importes;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +16,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.OptionalDouble;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -148,6 +151,36 @@ class CuentasCorrientesTest {
         assertEquals(300, ultima().getMontoRecibido());
         assertEquals(100, pago(0).getMontoPagado());
         assertEquals("2", consultar("SELECT COUNT(*) FROM auditoria"));
+    }
+
+    @Test
+    void descartaElBorradorAlSaldarYReabrirNoLoRecupera() throws SQLException {
+        Venta v = vender(100000, 60000);
+        var borradores = new GestorBorradores();
+        var servicio = new ServicioPagos(pagos, borradores);
+        borradores.guardar(v.getId(), "40.000", siguiente);
+        servicio.confirmar(v, pago(0), OptionalDouble.of(100000));
+        assertEquals(0, borradores.cantidad());
+        assertEquals(0, ultima().getSaldoPendiente());
+        servicio.confirmar(ultima(), pago(0), OptionalDouble.of(60000));
+        assertEquals(40000, ultima().getSaldoPendiente());
+        assertEquals(0, borradores.cantidad());
+        assertEquals(1, pagos.obtenerPorVenta(v.getId()).size());
+        assertEquals("2", consultar("SELECT COUNT(*) FROM auditoria"));
+        assertEquals(new CajaDAO.Resumen(100000, 40000, 60000), caja.calcular(inicio, siguiente));
+    }
+
+    @Test
+    void conservaElBorradorSiLaAuditoriaRevierteUnaCorreccionTotal() throws SQLException {
+        Venta v = vender(100, 60);
+        var borradores = new GestorBorradores();
+        var servicio = new ServicioPagos(pagos, borradores);
+        borradores.guardar(v.getId(), "40", siguiente);
+        ejecutar("CREATE TRIGGER fallo BEFORE INSERT ON auditoria BEGIN SELECT RAISE(ABORT, 'fallo'); END");
+        assertThrows(SQLException.class, () -> servicio.confirmar(v, pago(0), OptionalDouble.of(100)));
+        assertEquals(new GestorBorradores.Borrador("40", siguiente), borradores.obtener(v.getId()));
+        assertEquals(40, ultima().getSaldoPendiente());
+        assertEquals(60, pago(0).getMontoPagado());
     }
 
     @Test

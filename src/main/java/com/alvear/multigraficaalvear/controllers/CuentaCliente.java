@@ -2,7 +2,6 @@ package com.alvear.multigraficaalvear.controllers;
 
 import com.alvear.multigraficaalvear.models.Cliente;
 import com.alvear.multigraficaalvear.models.Venta;
-import com.alvear.multigraficaalvear.utils.Importes;
 
 import java.time.LocalDate;
 import java.util.*;
@@ -32,14 +31,13 @@ record CuentaCliente(int id, String nombre, String indice, List<Venta> ventas, l
     record Proyeccion(long recibido, long saldoVenta, long deudaCliente) {}
 
     static long pendiente(Venta v) {
-        return Math.max(0, Importes.centavos(v.getMontoTotal()) - Importes.centavos(v.getMontoRecibido()));
+        return Math.max(0, v.cobro().saldo());
     }
 
     Proyeccion proyectar(Venta v, double anterior, double nuevo) {
         if (v.getClienteId() != id) throw new IllegalArgumentException("La venta pertenece a otro cliente.");
-        long cobrado = Importes.centavos(v.recibidoConCambio(anterior, nuevo));
-        long saldo = Importes.centavos(v.getMontoTotal()) - cobrado;
-        return new Proyeccion(cobrado, saldo, Math.addExact(deuda - pendiente(v), saldo));
+        var cobro = v.cobroConCambio(anterior, nuevo);
+        return new Proyeccion(cobro.recibido(), cobro.saldo(), Math.addExact(deuda - pendiente(v), cobro.saldo()));
     }
 
     String resumen() {

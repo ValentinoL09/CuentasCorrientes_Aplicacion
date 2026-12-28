@@ -28,6 +28,8 @@ El cambio conserva la fecha, el número del pago y las otras cuotas. También se
 
 Si el saldo o el movimiento cambió en otra sesión, revisá los importes actualizados antes de volver a intentarlo. Cada corrección deja en `auditoria` el importe previo, el nuevo y la fecha y hora del cambio.
 
+**Borradores.** Si escribís un pago y cambiás de venta, el importe y la fecha quedan pendientes mientras seguís en Cuentas corrientes. El botón de borradores permite volver a ellos. Si una corrección salda la venta, al guardarla se descarta solo el borrador de esa venta. Si queda deuda, revisá el importe pendiente antes de confirmarlo. Al cancelar la corrección o fallar el guardado, el borrador se conserva.
+
 **Ventas antiguas.** Si el acumulado supera la suma de movimientos, la diferencia se conserva como entrega inicial sin registro individual. Solo pueden editarse los pagos con un registro propio. Si el historial supera el acumulado de la venta, verificá los comprobantes antes de intervenir en los datos.
 
 ## Cobrar el saldo
