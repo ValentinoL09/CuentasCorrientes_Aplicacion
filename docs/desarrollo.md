@@ -1,0 +1,101 @@
+[Volver al proyecto](../README.md) · [Guía de uso](uso.md) · [Distribución para Windows](../distribucion/README.md)
+
+# Compilación y pruebas
+
+La aplicación está pensada para una PC con Windows y una base SQLite local. Las capturas muestran datos ficticios. Una compilación desde las fuentes arranca sin esos ejemplos. Esta versión no incluye gestión de cheques.
+
+## Preparar el entorno
+
+Usá Git y un JDK 17 o 24. La primera ejecución requiere Internet para descargar Maven y las dependencias. El [Wrapper](../.mvn/wrapper/maven-wrapper.properties) usa Maven 3.9.16 y verifica el SHA-256 de la distribución. No hace falta instalar Maven por separado.
+
+Para una copia nueva, abrí PowerShell en una carpeta de desarrollo y ejecutá lo siguiente.
+
+```powershell
+git clone --branch feat/actualizaciones --single-branch https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion.git
+Set-Location CuentasCorrientes_Aplicacion
+java -version
+.\mvnw.cmd --version
+```
+
+Si ya tenés el proyecto, trabajá desde la raíz que contiene `pom.xml` y `mvnw.cmd`. Antes de actualizar un clon antiguo, leé [Archivos de trabajo](#archivos-de-trabajo).
+
+## Compilar
+
+En Windows, este comando ejecuta las pruebas y empaqueta las dependencias en el JAR.
+
+```powershell
+.\mvnw.cmd clean package
+```
+
+Comprobá que aparezca `BUILD SUCCESS` y que exista `target/bd_MultiGraficaAlvear-1.0-SNAPSHOT.jar`. El nombre del JAR de desarrollo proviene de [pom.xml](../pom.xml). Las versiones que distribuye el actualizador tienen su propia numeración.
+
+Para generar el JAR de Windows desde Linux o macOS, usá `./mvnw -Djavafx.platform=win clean package`.
+
+## Abrir la aplicación
+
+**La ubicación de la base depende del directorio desde el que se ejecuta Java.** La aplicación crea `multigrafica.db` si falta. Si encuentra una base existente, puede actualizar columnas de clientes o agregar un índice. Mantené los datos del negocio fuera del entorno de desarrollo.
+
+Después de compilar, ejecutá este bloque en PowerShell desde la raíz del proyecto. Crea una carpeta de prueba nueva dentro del directorio temporal de Windows y vuelve al directorio original cuando cerrás la aplicación.
+
+```powershell
+$jar = Get-Item -LiteralPath '.\target\bd_MultiGraficaAlvear-1.0-SNAPSHOT.jar' -ErrorAction Stop
+$destino = Join-Path $env:TEMP ("Multigrafica-" + [guid]::NewGuid().ToString('N'))
+$prueba = New-Item -ItemType Directory -Path $destino -ErrorAction Stop
+Copy-Item -LiteralPath $jar.FullName -Destination $prueba.FullName -ErrorAction Stop
+Write-Output $prueba.FullName
+Push-Location -LiteralPath $prueba.FullName -ErrorAction Stop
+try {
+    java -jar $jar.Name
+}
+finally {
+    Pop-Location
+}
+```
+
+La carpeta es temporal. Para conservar la prueba entre sesiones, anotá la ruta que muestra PowerShell y volvé a abrir el JAR desde esa carpeta antes de que Windows la limpie. Cada repetición del bloque crea otra carpeta vacía.
+
+Seguí el [ejemplo del ploteo de vidriera](uso.md#registrar-una-venta) para registrar una seña y verificar el saldo. La compilación de desarrollo funciona sin el canal de actualizaciones de la instalación empaquetada.
+
+## Pruebas y cobertura
+
+Para ejecutar únicamente las pruebas, usá `.\mvnw.cmd test` en PowerShell o `./mvnw test` en Linux y macOS. Las pruebas de integración usan bases en memoria o en carpetas temporales.
+
+Para reproducir la verificación de [GitHub Actions](../.github/workflows/pruebas.yml) con el JDK activo, ejecutá lo siguiente.
+
+```powershell
+.\mvnw.cmd -B -ntp -Pcobertura clean verify
+```
+
+Abrí `target/site/jacoco/index.html` para consultar la cobertura por paquete y clase. Los resultados individuales de JUnit quedan en `target/surefire-reports`. El perfil `cobertura` es opcional y no exige un porcentaje mínimo.
+
+### Qué verifican las pruebas
+
+| Prueba | Caso que cubre |
+| --- | --- |
+| [ServicioVentasTest](../src/test/java/com/alvear/multigraficaalvear/ventas/ServicioVentasTest.java) | Preparar un pedido y validar el catálogo antes de guardarlo. |
+| [RegistroVentaTest](../src/test/java/com/alvear/multigraficaalvear/daos/RegistroVentaTest.java) | Registrar la venta, sus artículos y la entrega inicial. |
+| [CuentasCorrientesTest](../src/test/java/com/alvear/multigraficaalvear/daos/CuentasCorrientesTest.java) | Corregir un pago, conservar las demás cuotas y revertir la operación si falla la auditoría. |
+| [CajaDiariaTest](../src/test/java/com/alvear/multigraficaalvear/daos/CajaDiariaTest.java) | Separar los cobros del período de las ventas de días anteriores. |
+| [GestorRespaldosTest](../src/test/java/com/alvear/multigraficaalvear/respaldos/GestorRespaldosTest.java) | Comprobar los datos de una copia antes de recuperar. |
+
+### Resultados en Windows
+
+El flujo se ejecuta al subir cambios a una rama y al abrir o actualizar un pull request. Los dos entornos compilan para Java 17 con el Wrapper del proyecto. Este flujo se limita a las pruebas y a los informes. La insignia del README corresponde a los envíos a `feat/actualizaciones`.
+
+[Resultados del commit `dadd0f2`](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/runs/52216120948). Cada fila representa una ejecución de la misma suite.
+
+| JDK | Aprobadas | Fallos | Errores | Omitidas | Líneas cubiertas | Ramas cubiertas |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 17 | 176/176 | 0 | 0 | 0 | 1.901/5.684 | 1.000/3.110 |
+| 24 | 176/176 | 0 | 0 | 0 | 1.901/5.687 | 1.000/3.110 |
+
+La suite cubrió aproximadamente el 33,4 % de las líneas y el 32,2 % de las ramas del código analizado. Conviene complementar estas pruebas con el [recorrido de la interfaz](uso.md).
+
+En [Actions → Pruebas en Windows](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/workflows/pruebas.yml), elegí una ejecución y el informe del JDK que te interesa. Los archivos se conservan durante 14 días. Descomprimí el ZIP y abrí `site/jacoco/index.html`. Los XML están en `surefire-reports`. Si falla una prueba, la cobertura puede ser parcial.
+
+## Archivos de trabajo
+
+- Antes de actualizar una copia anterior a la limpieza del repositorio, cerrá la aplicación y guardá fuera del clon la base, los PDF y las preferencias del editor que quieras conservar. Al incorporar la limpieza, Git puede retirar archivos que antes estaban bajo seguimiento.
+- Antes de usar datos reales, cerrá todas las instancias, guardá un respaldo independiente y probá la versión con una copia de la base. Verificá que el esquema y los saldos sean los esperados.
+- Conservá instalaciones, bases, copias de respaldo y claves privadas fuera del repositorio. Maven regenera `target` al compilar. Revisá `git diff --cached --name-only` antes de compartir cambios.
+- Los adjuntos de una versión estable requieren una instalación compatible. Para preparar una instalación, firmar una actualización o probar el canal de Internet, consultá la [guía de distribución](../distribucion/README.md).

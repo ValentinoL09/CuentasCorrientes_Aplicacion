@@ -1,58 +1,139 @@
-# Multigráfica Alvear
+<h1 align="center">Multigráfica Alvear</h1>
 
-[![Pruebas en Windows para feat/actualizaciones](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/workflows/pruebas.yml/badge.svg?branch=feat%2Factualizaciones&event=push)](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/workflows/pruebas.yml)
+<p align="center">
+  <strong>Ventas, cuentas corrientes y caja diaria para una gráfica.</strong><br>
+  Aplicación de escritorio para Windows con una base de datos local.
+</p>
 
-Aplicación de escritorio en Java 17, JavaFX y SQLite para registrar servicios, clientes, ventas, pagos y cierres de caja.
+<p align="center">
+  <code>Java 17</code> · <code>JavaFX</code> · <code>SQLite</code> · <code>Maven Wrapper</code>
+</p>
 
-## Actualizaciones para Windows
+<p align="center">
+  <a href="#un-pago-mal-cargado">Caso de uso</a> ·
+  <a href="#galería">Galería</a> ·
+  <a href="#diseño-de-ventas">Diseño de ventas</a> ·
+  <a href="#probar-y-compilar">Probar en Windows</a>
+</p>
 
-La instalación empaquetada incorpora un panel lateral de **Actualizaciones**. Desde el menú se puede revisar una versión nueva, posponerla o instalarla. Si hay formularios pendientes, el panel permite volver a completarlos antes de reiniciar. **Actualizar resumen** solo vuelve a consultar ventas y deudas.
+![Menú principal con accesos a ventas, cuentas, caja, clientes, servicios y respaldos. Hay tres clientes con saldo pendiente.](docs/capturas/inicio.png)
 
-La demo por Internet usa datos ficticios que se crean en la PC y una publicación de prueba independiente de la versión estable. Extraé el ZIP de Windows en una carpeta nueva, abrí `Iniciar.cmd` y consultá `LEEME.txt`. La [guía de distribución](distribucion/README.md) explica cómo compilar, firmar y validar los paquetes.
+*Capturas de la aplicación con clientes e importes ficticios en pesos argentinos.*
 
-## Corregir un pago
+Desarrollé este sistema para que en el mostrador de Multigráfica Alvear puedan registrar un trabajo, cobrarlo en varias entregas y saber cuánto queda pendiente al cerrar la caja.
 
-1. Abrí **Cuentas corrientes**. Si la venta quedó pagada por completo, activá **Incluir ventas saldadas**.
-2. Buscá al cliente por nombre o por número de venta. Seleccioná la venta y después el pago que querés corregir. Verificá el número y la fecha del pago.
-3. Presioná **Modificar pago**. Escribí el importe correcto de ese pago. Usá coma para los centavos.
-4. Revisá el total pagado y el saldo pendiente. Elegí **Guardar cambio** o **Cancelar**.
+## Un pago mal cargado
 
-Por ejemplo, si una venta de $100.000 figura saldada por un único pago y el cliente entregó $60.000, ingresá 60.000. La venta volverá a pendientes con un saldo de $40.000.
+Taller Sur encarga un ploteo de vidriera de **$100.000** y deja una seña de **$60.000**. Por error, la venta se registra como saldada y desaparece de la lista de deudas.
 
-Se puede modificar cualquier importe positivo del historial, incluida la entrega inicial registrada. El cambio conserva la fecha y el número del pago. Las otras cuotas quedan intactas. El sistema rechaza importes que superen el total de la venta al sumarlos a los demás pagos. La anulación completa de un pago queda fuera de esta función.
+En **Cuentas corrientes** se puede buscar la venta saldada y corregir el pago original. Antes de guardar, el sistema muestra cómo quedarán el saldo de la venta y la deuda total del cliente.
 
-Si el saldo o el pago seleccionado cambió en otra sesión, revisá los valores actualizados antes de volver a intentar la operación. La tabla SQLite `auditoria` guarda el importe previo, el nuevo y la fecha y hora de la corrección. La aplicación guarda el movimiento, el acumulado de la venta y el registro de la corrección en una única transacción.
+<p align="center">
+  <img src="docs/capturas/dialogo.png" width="400" alt="Vista previa de la corrección de un pago de 100.000 a 60.000 pesos. El saldo pasa a 40.000 pesos.">
+</p>
 
-## Interpretar el cierre
+Al confirmar, la venta vuelve a figurar con **$40.000 pendientes**. El pago conserva su número y su fecha. La corrección afecta la caja del día en que se recibió el dinero.
 
-- **Ventas del período** suma los trabajos vendidos entre ambas fechas, inclusive.
-- **Pendiente al cierre** muestra cuánto faltaba cobrar al final del período por las ventas de ese período. Los pagos posteriores quedan fuera de ese cálculo.
-- **Cobrado en el período** acumula los pagos según su fecha, incluso de ventas anteriores. La corrección afecta el día del pago original. Volvé a exportar los PDF que corresponda actualizar.
+<details>
+<summary><strong>Comparar la cuenta antes y después</strong></summary>
 
-Para ventas antiguas, una diferencia positiva entre el total recibido y el historial se conserva como entrega inicial sin movimiento individual. Solo los pagos con registro propio se pueden editar. Si el historial supera el acumulado de la venta, verificá los comprobantes antes de intervenir en los datos.
+**Antes.** La venta 5 figura saldada y la deuda del cliente es cero.
 
-## Probar y compilar
+![Taller Sur antes del cambio, con 100.000 pesos pagados](docs/capturas/antes.png)
 
-Usá un JDK 17 o 24. Desde la raíz del proyecto ejecutá `.\mvnw.cmd test` en PowerShell o `./mvnw test` en Linux y macOS. La primera ejecución requiere Internet. Maven Wrapper descarga Maven 3.9.16 y verifica su suma SHA-256. No hace falta instalar Maven por separado.
+**Después.** El pago 5 conserva su fecha. Quedan $40.000 por cobrar.
 
-Las pruebas de integración usan bases en memoria o en carpetas temporales, independientes del archivo de trabajo.
+![La misma venta después del cambio, con 60.000 pesos pagados y 40.000 pendientes](docs/capturas/despues.png)
 
-Para crear el ejecutable en Windows, usá `.\mvnw.cmd clean package`. Al compilar desde otro sistema para Windows, agregá `-Djavafx.platform=win`. El archivo generado es `target/bd_MultiGraficaAlvear-1.0-SNAPSHOT.jar`.
+</details>
 
-Para probarlo, copiá el JAR a una carpeta vacía y abrí una terminal en esa carpeta. Ejecutá `java -jar bd_MultiGraficaAlvear-1.0-SNAPSHOT.jar`. Si la carpeta de trabajo carece de `multigrafica.db`, se crea una base nueva. Si existe, el inicio verifica el esquema y puede actualizar las columnas antiguas de clientes y agregar un índice.
+**¿Qué pasa si falla la auditoría?** [PagoDAO](src/main/java/com/alvear/multigraficaalvear/daos/PagoDAO.java) guarda el pago, el acumulado de la venta y el registro de auditoría en una sola transacción. Una [prueba de integración](src/test/java/com/alvear/multigraficaalvear/daos/CuentasCorrientesTest.java) provoca ese fallo y comprueba que se revierta toda la operación.
 
-Antes de usar datos reales, cerrá todas las instancias y guardá un respaldo independiente. Probá la actualización en una copia de la base. Verificá que corresponda a esta versión del sistema. El código de esta rama no incluye gestión de cheques.
+## Galería
+
+<details>
+<summary><strong>Servicios</strong> · Consultar precios y trabajos anteriores</summary>
+
+Cada servicio tiene una ficha con su precio sugerido y sus últimas ventas. Al actualizar el catálogo, se conservan los importes de los trabajos ya vendidos.
+
+![Catálogo de seis servicios y ficha de Calcomanías con precio, estimador y última venta](docs/capturas/servicios.png)
+
+</details>
+
+<details>
+<summary><strong>Ventas</strong> · Cargar un trabajo con una seña</summary>
+
+El formulario calcula el total y el saldo mientras se carga el pedido. Así se ve la venta de Taller Sur si se ingresa la seña correcta desde el principio.
+
+![Nueva venta de un ploteo de vidriera con un pago parcial de 60.000 pesos](docs/capturas/venta.png)
+
+</details>
+
+<details>
+<summary><strong>Historial</strong> · Encontrar ventas con pagos parciales</summary>
+
+La búsqueda por cliente, número o detalle se combina con el estado de pago. Al seleccionar una venta se ven sus servicios, la nota y el saldo.
+
+![Historial filtrado por pago parcial con el detalle de la venta de Taller Sur](docs/capturas/historial.png)
+
+</details>
+
+<details>
+<summary><strong>Caja diaria</strong> · Distinguir ventas de cobros y exportar el cierre en PDF</summary>
+
+En este ejemplo, las cinco ventas suman $232.000. Se cobraron $154.000 y quedaron $78.000 pendientes. Si mañana se cobra una cuota, figurará entre los cobros de mañana sin volver a contar la venta.
+
+![Cierre de caja con cinco ventas y acceso a Exportar PDF](docs/capturas/caja.png)
+
+</details>
+
+## Diseño de ventas
+
+Separé la preparación de la venta de su escritura en SQLite. El formulario puede mostrar el cobro antes de confirmar y las pruebas pueden verificar los cálculos sin abrir JavaFX.
+
+| Componente | Responsabilidad |
+| --- | --- |
+| [CarritoVenta](src/main/java/com/alvear/multigraficaalvear/ventas/CarritoVenta.java) | Agrega servicios y permite revisar una edición antes de aplicarla. |
+| [ReglasVenta](src/main/java/com/alvear/multigraficaalvear/ventas/ReglasVenta.java) | Suma los subtotales en centavos y valida la fecha, el total y el cobro. |
+| [ServicioVentas](src/main/java/com/alvear/multigraficaalvear/ventas/ServicioVentas.java) | Contrasta los servicios con el catálogo y prepara una copia del pedido para confirmar. |
+| [VentaDAO](src/main/java/com/alvear/multigraficaalvear/daos/VentaDAO.java) | Guarda la venta, sus artículos y el pago inicial, si lo hay, dentro de una transacción. |
+
+La interfaz usa JavaFX y FXML. Los datos se guardan en SQLite mediante JDBC y los informes de caja se generan con iText. Las versiones de las dependencias están en [pom.xml](pom.xml).
 
 ## Pruebas automáticas en Windows
 
-Al subir cambios a una rama o abrir y actualizar un pull request, GitHub Actions compila el proyecto y ejecuta JUnit con Java 17 y 24. Ambos trabajos compilan para Java 17. El indicador de arriba corresponde a los envíos a `feat/actualizaciones`. El flujo compila desde las fuentes con el mismo Maven Wrapper del proyecto. No firma ni publica actualizaciones.
+[![Pruebas en Windows para feat/actualizaciones](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/workflows/pruebas.yml/badge.svg?branch=feat%2Factualizaciones&event=push)](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/workflows/pruebas.yml)
 
-En **Actions → Pruebas en Windows**, elegí una ejecución para ver los resultados por versión de Java. Podés descargar los informes durante 14 días. Descomprimí el archivo y abrí `site/jacoco/index.html` para explorar la cobertura por paquete y clase. Los resultados de JUnit están en `surefire-reports`. Si falla una prueba, el informe de cobertura puede ser parcial.
+[GitHub Actions](.github/workflows/pruebas.yml) ejecuta la misma suite de JUnit 5 con Java 17 y 24. Las pruebas usan bases en memoria o temporales. JaCoCo mide la cobertura.
 
-Para repetir la verificación de GitHub Actions en una copia de desarrollo, ejecutá `.\mvnw.cmd -B -ntp -Pcobertura clean verify` en PowerShell. Abrí `target/site/jacoco/index.html` para consultar el informe. El perfil `cobertura` es opcional y no exige un porcentaje mínimo.
+En la [ejecución de referencia de `dadd0f2`](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/runs/52216120948) pasaron **176 de 176 pruebas en cada entorno**, sin errores ni omisiones. [Cómo consultar y reproducir la cobertura](docs/desarrollo.md#pruebas-y-cobertura).
 
-## Archivos de trabajo
+## Probar y compilar
 
-Antes de actualizar una copia antigua, cerrá la aplicación y guardá fuera del repositorio la base de datos, los PDF y las preferencias del editor que quieras conservar. Al incorporar la limpieza, Git puede retirar de esa copia los archivos que antes estaban bajo seguimiento.
+Con Git y un JDK 17 o 24, abrí PowerShell en una carpeta de desarrollo. La primera compilación requiere Internet. El proyecto incluye Maven Wrapper.
 
-Mantené las instalaciones, las bases de trabajo, los respaldos y las claves de firma fuera del repositorio. Maven regenera `target` al compilar. Revisá los archivos preparados con `git diff --cached --name-only` antes de compartir un cambio.
+```powershell
+git clone --branch feat/actualizaciones --single-branch https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion.git
+Set-Location CuentasCorrientes_Aplicacion
+.\mvnw.cmd clean package
+```
+
+**Ejecutá el JAR desde una carpeta nueva.** La aplicación usa `multigrafica.db` en el directorio de trabajo y puede actualizar una base existente. La [guía de ejecución](docs/desarrollo.md#abrir-la-aplicación) incluye los comandos para crear una carpeta aislada y abrir el programa.
+
+Para recorrer el caso de Taller Sur desde una base vacía, seguí la [guía de uso](docs/uso.md).
+
+## Respaldos y actualizaciones
+
+- **Respaldos.** El sistema permite programar copias locales, enviar una segunda copia a un pendrive y [revisar los datos antes de recuperar](docs/uso.md#respaldos).
+- **Actualizaciones.** La instalación para Windows comprueba la firma y crea un respaldo antes de instalar una nueva versión. Los [archivos de actualización](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/releases) requieren una instalación compatible. La [guía de distribución](distribucion/README.md) explica cómo preparar los paquetes.
+
+## Próximas mejoras
+
+- Registrar el medio de pago de cada cobro y mostrar el desglose en caja.
+- Ampliar las pruebas de las reglas de negocio a medida que se separan de los controladores JavaFX.
+
+## Autor
+
+[Valentino Lasagno](https://github.com/ValentinoL09) · Estudiante de Ingeniería en Sistemas de Información, UTN.
+
+[Consultas y sugerencias en GitHub](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/issues). Usá ejemplos ficticios y evitá adjuntar bases de datos o información de clientes.
