@@ -8,10 +8,10 @@ La aplicación está pensada para una PC con Windows y una base SQLite local. La
 
 Usá Git y un JDK 17 o 24. La primera ejecución requiere Internet para descargar Maven y las dependencias. El [Wrapper](../.mvn/wrapper/maven-wrapper.properties) usa Maven 3.9.16 y verifica el SHA-256 de la distribución. No hace falta instalar Maven por separado.
 
-Para una copia nueva, abrí PowerShell en una carpeta de desarrollo y ejecutá lo siguiente.
+Para una copia nueva de `main`, abrí PowerShell en una carpeta de desarrollo. Si querés evaluar un pull request, reemplazá `main` por la rama de origen en el comando de clonación.
 
 ```powershell
-git clone --branch feat/actualizaciones --single-branch https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion.git
+git clone --branch main --single-branch https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion.git
 Set-Location CuentasCorrientes_Aplicacion
 java -version
 .\mvnw.cmd --version
@@ -80,7 +80,7 @@ Abrí `target/site/jacoco/index.html` para consultar la cobertura por paquete y 
 
 ### Resultados en Windows
 
-El flujo se ejecuta al subir cambios a una rama y al abrir o actualizar un pull request. Los dos entornos compilan para Java 17 con el Wrapper del proyecto. Este flujo se limita a las pruebas y a los informes. La insignia del README corresponde a los envíos a `feat/actualizaciones`.
+El flujo se ejecuta al subir cambios a una rama y al abrir o actualizar un pull request. Los dos entornos compilan para Java 17 con el Wrapper del proyecto. Este flujo se limita a las pruebas y a los informes. La insignia del README corresponde a los envíos a `main`.
 
 [Resultados del commit `dadd0f2`](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/runs/52216120948). Cada fila representa una ejecución de la misma suite.
 

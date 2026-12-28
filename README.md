@@ -102,7 +102,7 @@ La interfaz usa JavaFX y FXML. Los datos se guardan en SQLite mediante JDBC y lo
 
 ## Pruebas automáticas en Windows
 
-[![Pruebas en Windows para feat/actualizaciones](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/workflows/pruebas.yml/badge.svg?branch=feat%2Factualizaciones&event=push)](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/workflows/pruebas.yml)
+[![Pruebas en Windows para main](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/workflows/pruebas.yml/badge.svg?branch=main&event=push)](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/workflows/pruebas.yml)
 
 [GitHub Actions](.github/workflows/pruebas.yml) ejecuta la misma suite de JUnit 5 con Java 17 y 24. Las pruebas usan bases en memoria o temporales. JaCoCo mide la cobertura.
 
@@ -110,10 +110,10 @@ En la [ejecución de referencia de `dadd0f2`](https://github.com/ValentinoL09/Cu
 
 ## Probar y compilar
 
-Con Git y un JDK 17 o 24, abrí PowerShell en una carpeta de desarrollo. La primera compilación requiere Internet. El proyecto incluye Maven Wrapper.
+Con Git y un JDK 17 o 24, abrí PowerShell en una carpeta de desarrollo. La primera compilación requiere Internet. El proyecto incluye Maven Wrapper. Para probar un pull request antes de integrarlo, reemplazá `main` por el nombre de la rama que querés revisar.
 
 ```powershell
-git clone --branch feat/actualizaciones --single-branch https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion.git
+git clone --branch main --single-branch https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion.git
 Set-Location CuentasCorrientes_Aplicacion
 .\mvnw.cmd clean package
 ```
