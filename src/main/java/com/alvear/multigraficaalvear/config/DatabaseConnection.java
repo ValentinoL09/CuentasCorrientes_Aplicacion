@@ -22,10 +22,10 @@ public class DatabaseConnection {
     public Connection getConnection() {
         try {
             if (connection == null || connection.isClosed()) {
-                connection = DriverManager.getConnection(URL);
+                connection = DriverManager.getConnection(URL + "?foreign_keys=on");
             }
         } catch (SQLException e) {
-            System.err.println("Error al obtener la conexion: " + e.getMessage());
+            throw new IllegalStateException("No se pudo abrir multigrafica.db.", e);
         }
         return connection;
     }

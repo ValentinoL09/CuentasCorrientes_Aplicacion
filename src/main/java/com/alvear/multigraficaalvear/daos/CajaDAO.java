@@ -1,132 +1,145 @@
 package com.alvear.multigraficaalvear.daos;
 
 import com.alvear.multigraficaalvear.config.DatabaseConnection;
+import com.alvear.multigraficaalvear.utils.Importes;
 
 import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 
 public class CajaDAO {
+    public record Resumen(double ventas, double pendiente, double cobrado) {}
 
-    private static CajaDAO instance;
+    // El detalle usa centavos. Solo se convierte a pesos para el informe existente.
+    public record Abono(int id, LocalDate fecha, long monto, boolean anticipoHistorico) {}
+    public record VentaAlCierre(int id, int clienteId, String cliente, String detalle, LocalDate fecha,
+                                long total, long saldo, List<Abono> abonos) {
+        public VentaAlCierre { abonos = List.copyOf(abonos); }
+    }
+    public enum Tipo { VENTA, PAGO, ANTERIOR }
+    public record Movimiento(LocalDate fecha, VentaAlCierre venta, Tipo tipo, long cobrado) {
+        public long vendido() { return tipo == Tipo.VENTA ? venta.total() : 0; }
+    }
+    public record Cierre(long vendido, long propio, long anteriores, int cantidad, List<Movimiento> movimientos) {
+        public Cierre { movimientos = List.copyOf(movimientos); }
+        public long pendiente() { return vendido - propio; }
+        public long cobrado() { return Math.addExact(propio, anteriores); }
+        public Resumen resumen() { return new Resumen(vendido / 100d, pendiente() / 100d, cobrado() / 100d); }
+    }
+
     private final Connection connection;
 
-    private CajaDAO() {
-        this.connection = DatabaseConnection.getInstance().getConnection();
+    public CajaDAO() {
+        this(DatabaseConnection.getInstance().getConnection());
     }
 
-    public static CajaDAO getInstance() {
-        if (instance == null) {
-            instance = new CajaDAO();
+    CajaDAO(Connection connection) {
+        this.connection = connection;
+    }
+
+    public Resumen calcular(LocalDate inicio, LocalDate fin) throws SQLException {
+        return consultar(inicio, fin).resumen();
+    }
+
+    // Una lectura para la tabla, las tarjetas y el detalle. También necesitamos los abonos
+    // posteriores al cierre para identificar anticipos históricos sin duplicar importes.
+    private static final String CONSULTA = """
+            WITH relevantes AS (
+                SELECT id FROM ventas WHERE fecha BETWEEN ? AND ?
+                UNION
+                SELECT venta_id FROM pagos_cuenta_corriente WHERE fecha BETWEEN ? AND ?
+            )
+            SELECT r.id, v.cliente_id, v.fecha, v.monto_total, v.monto_recibido,
+                   COALESCE(NULLIF(TRIM(c.nombre_empresa), ''), 'Cliente #' || v.cliente_id, 'Sin cliente') AS cliente,
+                   COALESCE(NULLIF(TRIM(v.detalle), ''), v.descripcion, '') AS detalle,
+                   p.id AS pago, p.fecha AS fecha_pago, p.monto_pagado
+            FROM relevantes r
+            LEFT JOIN ventas v ON v.id = r.id
+            LEFT JOIN clientes c ON c.id = v.cliente_id
+            LEFT JOIN pagos_cuenta_corriente p ON p.venta_id = r.id
+            ORDER BY r.id DESC, p.fecha, p.id
+            """;
+
+    public Cierre consultar(LocalDate inicio, LocalDate fin) throws SQLException {
+        if (inicio == null || fin == null || inicio.isAfter(fin) || fin.isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("Elegí un período válido hasta hoy.");
         }
-        return instance;
-    }
+        List<Movimiento> filas = new ArrayList<>();
+        long vendido = 0, propio = 0, anteriores = 0;
+        int cantidad = 0;
+        try (var stmt = connection.prepareStatement(CONSULTA)) {
+            stmt.setString(1, inicio.toString());
+            stmt.setString(2, fin.toString());
+            stmt.setString(3, inicio.toString());
+            stmt.setString(4, fin.toString());
+            try (var rs = stmt.executeQuery()) {
+                boolean hayFila = rs.next();
+                while (hayFila) {
+                    int id = rs.getInt("id");
+                    int clienteId = rs.getInt("cliente_id");
+                    String nombre = rs.getString("cliente");
+                    String detalle = rs.getString("detalle");
+                    LocalDate fecha = fecha(rs, "fecha", id);
+                    long total = Importes.centavos(rs.getDouble("monto_total"));
+                    long recibido = Importes.centavos(rs.getDouble("monto_recibido"));
+                    if (recibido < 0 || recibido > total) throw inconsistente(id);
+                    List<Abono> abonos = new ArrayList<>();
+                    long sinRegistro = recibido, saldo = total - recibido;
+                    do {
+                        if (rs.getObject("pago") != null) {
+                            LocalDate dia = fecha(rs, "fecha_pago", id);
+                            long monto = Importes.centavos(rs.getDouble("monto_pagado"));
+                            if (dia.isBefore(fecha) || monto < 0 || monto > sinRegistro) throw inconsistente(id);
+                            sinRegistro -= monto;
+                            if (dia.isAfter(fin)) saldo += monto;
+                            else abonos.add(new Abono(rs.getInt("pago"), dia, monto, false));
+                        }
+                        hayFila = rs.next();
+                    } while (hayFila && rs.getInt("id") == id);
 
-    // --- MÉTODOS PARA EL DÍA ---
-    public double obtenerVentasContadoDelDia(String fecha) {
-        String sql = "SELECT SUM(monto_recibido) FROM ventas WHERE fecha = ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setString(1, fecha);
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    double resultado = rs.getDouble(1);
-                    return rs.wasNull() ? 0.0 : resultado;
+                    if (sinRegistro > 0) abonos.add(0, new Abono(0, fecha, sinRegistro, true));
+                    var venta = new VentaAlCierre(id, clienteId, nombre, detalle, fecha, total, saldo, abonos);
+                    boolean anterior = fecha.isBefore(inicio);
+                    long entrega = 0;
+                    for (Abono abono : abonos) {
+                        if (abono.fecha().isBefore(inicio)) continue;
+                        if (anterior) anteriores = Math.addExact(anteriores, abono.monto());
+                        else propio = Math.addExact(propio, abono.monto());
+                        // La fila de venta reúne lo recibido ese día. El detalle conserva cada pago.
+                        if (abono.fecha().equals(fecha)) entrega += abono.monto();
+                        else filas.add(new Movimiento(abono.fecha(), venta, anterior ? Tipo.ANTERIOR : Tipo.PAGO, abono.monto()));
+                    }
+                    if (!anterior) {
+                        cantidad++;
+                        vendido = Math.addExact(vendido, total);
+                        filas.add(new Movimiento(fecha, venta, Tipo.VENTA, entrega));
+                    }
                 }
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
+            Math.addExact(propio, anteriores);
+        } catch (ArithmeticException ex) {
+            throw new SQLException("El total supera el límite permitido. Elegí un período más corto.", ex);
         }
-        return 0.0;
+        filas.sort(Comparator.comparing(Movimiento::fecha).thenComparingInt(m -> m.venta().id()).reversed());
+        return new Cierre(vendido, propio, anteriores, cantidad, filas);
     }
 
-    public double obtenerPagosCuentasCorrientesDelDia(String fecha) {
-        String sql = "SELECT SUM(monto_pagado) FROM pagos_cuenta_corriente WHERE fecha = ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setString(1, fecha);
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    double resultado = rs.getDouble(1);
-                    return rs.wasNull() ? 0.0 : resultado;
-                }
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
+    private static LocalDate fecha(ResultSet rs, String campo, int id) throws SQLException {
+        String valor = rs.getString(campo);
+        if (valor == null) throw inconsistente(id);
+        try {
+            return LocalDate.parse(valor);
+        } catch (DateTimeParseException ex) {
+            throw inconsistente(id);
         }
-        return 0.0;
     }
 
-    // --- MÉTODOS PARA RANGOS DE FECHAS (Cierre de Caja) ---
-    
-    // 1. VENTAS TOTALES: Suma el valor total de los trabajos
-    public double obtenerTotalFacturadoPorRango(String fechaInicio, String fechaFin) {
-        String sql = "SELECT SUM(monto_total) FROM ventas WHERE fecha BETWEEN ? AND ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setString(1, fechaInicio);
-            stmt.setString(2, fechaFin);
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    double resultado = rs.getDouble(1);
-                    return rs.wasNull() ? 0.0 : resultado;
-                }
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return 0.0;
-    }
-
-    // 2. TOTAL A COBRAR: Calcula la deuda exacta (Total del trabajo - Todo lo que ya se pagó)
-    public double obtenerTotalACobrarPorRango(String fechaInicio, String fechaFin) {
-        String sql = "SELECT SUM(monto_total - monto_recibido) FROM ventas WHERE fecha BETWEEN ? AND ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setString(1, fechaInicio);
-            stmt.setString(2, fechaFin);
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    double resultado = rs.getDouble(1);
-                    return rs.wasNull() ? 0.0 : resultado;
-                }
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return 0.0;
-    }
-
-    // 3. PAGOS INICIALES: Calcula cuánta plata dejaron los clientes EN EL MOMENTO de la venta (Restando lo que pagaron después)
-    public double obtenerPagosInicialesPorRango(String fechaInicio, String fechaFin) {
-        String sql = "SELECT SUM(monto_recibido - COALESCE((SELECT SUM(monto_pagado) FROM pagos_cuenta_corriente WHERE venta_id = ventas.id), 0)) FROM ventas WHERE fecha BETWEEN ? AND ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setString(1, fechaInicio);
-            stmt.setString(2, fechaFin);
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    double resultado = rs.getDouble(1);
-                    return rs.wasNull() ? 0.0 : resultado;
-                }
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return 0.0;
-    }
-
-    // 4. COBROS DE CUENTAS CORRIENTES: Pagos de deudas en el rango de fechas
-    public double obtenerPagosCuentasCorrientesPorRango(String fechaInicio, String fechaFin) {
-        String sql = "SELECT SUM(monto_pagado) FROM pagos_cuenta_corriente WHERE fecha BETWEEN ? AND ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setString(1, fechaInicio);
-            stmt.setString(2, fechaFin);
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    double resultado = rs.getDouble(1);
-                    return rs.wasNull() ? 0.0 : resultado;
-                }
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return 0.0;
+    private static SQLException inconsistente(int id) {
+        return new SQLException("Revisá los importes y las fechas de la venta #" + id + " y sus pagos.");
     }
 }

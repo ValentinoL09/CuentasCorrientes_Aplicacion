@@ -1,0 +1,105 @@
+name: Pruebas en Windows
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: Java ${{ matrix.java }}
+    runs-on: windows-2025
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['17', '24']
+
+    steps:
+      - name: Descargar solo el proyecto Maven
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitattributes
+            /.mvn/wrapper/maven-wrapper.properties
+            /mvnw
+            /mvnw.cmd
+            /pom.xml
+            /src/
+
+      - name: Preparar Java ${{ matrix.java }}
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+          cache-dependency-path: |
+            pom.xml
+            .mvn/wrapper/maven-wrapper.properties
+
+      - name: Compilar y ejecutar las pruebas con cobertura
+        id: verificar
+        run: .\mvnw.cmd -B -ntp -Pcobertura clean verify
+
+      - name: Recuperar cobertura parcial si fallaron las pruebas
+        if: ${{ failure() && steps.verificar.outcome == 'failure' && hashFiles('target/jacoco.exec') != '' }}
+        run: .\mvnw.cmd -B -ntp -Pcobertura jacoco:report
+
+      - name: Resumir las pruebas y la cobertura
+        if: ${{ !cancelled() && steps.verificar.outcome != 'skipped' }}
+        shell: python
+        env:
+          JDK: ${{ matrix.java }}
+        run: |
+          import os
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          target = Path("target")
+          suites = [ET.parse(p).getroot() for p in (target / "surefire-reports").glob("TEST-*.xml")]
+          site = target / "site" / "jacoco"
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as output:
+              print(f"## Java {os.environ['JDK']} en Windows\n", file=output)
+              if not suites:
+                  print("Maven no generó resultados de pruebas. Revisá el registro de compilación.", file=output)
+                  raise SystemExit("Faltan los informes de Surefire.")
+              total, failed, errors, skipped = (
+                  sum(int(s.attrib[key]) for s in suites)
+                  for key in ("tests", "failures", "errors", "skipped")
+              )
+              print("| Total | Aprobadas | Fallos | Errores | Omitidas |", file=output)
+              print("| ---: | ---: | ---: | ---: | ---: |", file=output)
+              print(f"| {total} | {total-failed-errors-skipped} | {failed} | {errors} | {skipped} |\n", file=output)
+              if total <= skipped:
+                  raise SystemExit("No se ejecutó ninguna prueba.")
+              if not all((site / name).is_file() for name in ("index.html", "jacoco.xml")):
+                  print("No se pudo generar el informe completo de JaCoCo.", file=output)
+                  raise SystemExit("Falta el informe de cobertura.")
+              counters = {c.attrib["type"]: c for c in ET.parse(site / "jacoco.xml").findall("counter")}
+              for key, label in (("LINE", "Líneas"), ("BRANCH", "Ramas")):
+                  counter = counters[key]
+                  covered = int(counter.attrib["covered"])
+                  count = covered + int(counter.attrib["missed"])
+                  percent = f"{covered / count:.1%}".replace(".", ",") if count else "sin datos"
+                  print(f"- {label} cubiertas — **{percent}** ({covered} de {count})", file=output)
+
+      - name: Guardar informes de JUnit y JaCoCo
+        if: ${{ !cancelled() && steps.verificar.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: informes-java-${{ matrix.java }}-intento-${{ github.run_attempt }}
+          path: |
+            target/surefire-reports/TEST-*.xml
+            target/site/jacoco/
+          retention-days: 14
+          if-no-files-found: error

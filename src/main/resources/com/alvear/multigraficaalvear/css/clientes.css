@@ -1,0 +1,110 @@
+.clientes .filtros { -fx-padding:16; -fx-spacing:12; }
+.clientes .pestanas { -fx-background-color:#f1eef7; -fx-padding:4; }
+.clientes .pestanas .button { -fx-padding:0; -fx-font-size:12; -fx-min-height:28; -fx-pref-height:28; -fx-max-height:28; }
+.clientes .pestanas .button:hover { -fx-background-color:#faf8ff; }
+.clientes .pestanas .button:activa:hover { -fx-background-color:white; }
+.clientes .orden, .clientes:estrecha .orden {
+    -fx-min-height:42; -fx-pref-height:42; -fx-max-height:42;
+    -fx-min-width:42; -fx-pref-width:42; -fx-max-width:42; -fx-background-color:white;
+}
+.clientes .orden:hover, .clientes .orden:showing { -fx-background-color:#f1ebff; }
+.clientes .orden > .arrow-button { -fx-padding:0; }
+.clientes .orden .arrow { -fx-padding:0; -fx-background-color:transparent; }
+.clientes .orden > .list-cell, .clientes:estrecha .orden > .list-cell {
+    -fx-alignment:center; -fx-padding:0; -fx-content-display:graphic-only;
+}
+.clientes .orden .trazo, .clientes .limpiar .trazo, .clientes .ver-cuenta .trazo { -fx-stroke:#6435c6; }
+.clientes #listaClientes .list-cell:filled { -fx-cell-size:71; }
+.clientes #listaClientes .list-cell:filled:hover { -fx-background-color:#f8f5ff; }
+.clientes #listaClientes .list-cell:filled:selected { -fx-background-color:#f3eeff; }
+.clientes #listaClientes .list-cell:filled:selected:hover { -fx-background-color:#ede6ff; }
+.clientes .precio-lista { -fx-text-fill:#6435c6; -fx-font-size:13.5; }
+.clientes .label.insignia.sin-ventas { -fx-background-color:#f1eef8; -fx-text-fill:#665e79; }
+.clientes .pie-lista { -fx-padding:14 19; }
+.clientes .franja { -fx-padding:19 23; }
+.clientes .franja .iniciales {
+    -fx-min-width:48; -fx-min-height:48; -fx-max-width:48; -fx-max-height:48; -fx-font-size:16;
+}
+.clientes .franja .leyenda-saldo { -fx-text-fill:#e8defb; -fx-font-size:13; }
+.clientes .franja .editar-ficha {
+    -fx-background-color:#ffffff14; -fx-border-color:#ffffff4a; -fx-text-fill:white;
+    -fx-font-size:13; -fx-min-height:37; -fx-padding:0 15;
+}
+.clientes .franja .editar-ficha:hover { -fx-background-color:#ffffff32; }
+.clientes .franja .editar-ficha .trazo { -fx-stroke:white; }
+.clientes .contacto { -fx-padding:20 23; }
+.clientes #datos { -fx-hgap:32; -fx-vgap:21; }
+.clientes #datos .negrita { -fx-font-size:13.5; }
+.clientes #datos .simbolo {
+    -fx-background-color:#f2eeff; -fx-background-radius:11;
+    -fx-min-height:38; -fx-max-height:38; -fx-min-width:38; -fx-max-width:38;
+}
+.clientes #datos .simbolo .trazo { -fx-stroke:#6636cd; }
+.clientes #datos .boton-icono .trazo { -fx-stroke:#8c81a6; -fx-stroke-width:1.4; }
+.clientes #datos .boton-icono:hover .trazo { -fx-stroke:#6335c6; }
+.clientes .inferior { -fx-padding:0 22 12; }
+.clientes .balance {
+    -fx-padding:15 19; -fx-spacing:22; -fx-background-color:#f8f5ff;
+    -fx-background-radius:12; -fx-border-radius:12; -fx-border-color:#e7ddfc;
+}
+.clientes .epigrafe { -fx-font-weight:bold; -fx-text-fill:#554674; -fx-font-size:12.5; }
+.clientes .importe { -fx-font-size:24; -fx-font-weight:bold; -fx-text-fill:#6435c6; }
+.clientes .actividad { -fx-padding:2 0 2 22; -fx-border-width:0 0 0 1; -fx-border-color:#ddd4ef; }
+.clientes .ver-cuenta { -fx-font-size:13; -fx-min-height:37; -fx-max-height:37; -fx-text-fill:#6435c6; }
+.clientes .titulo-ventas { -fx-padding:20 0 6; }
+.clientes .venta-reciente { -fx-border-color:#eeebf5; -fx-border-width:1 0 0; -fx-min-height:41; }
+.clientes .venta-reciente .label { -fx-font-size:12.5; }
+.clientes .venta-reciente .insignia { -fx-pref-width:98; -fx-font-size:11.5; -fx-alignment:center; }
+.clientes:compacta .filtros { -fx-padding:12; -fx-spacing:9; }
+.clientes:compacta .pie-lista { -fx-padding:11 15; }
+.clientes:compacta .franja { -fx-padding:12 18; }
+.clientes:compacta #listaClientes .list-cell:filled { -fx-cell-size:60; }
+.clientes:compacta .contacto { -fx-padding:12 19; -fx-spacing:11; }
+.clientes:compacta #datos { -fx-vgap:11; }
+.clientes:compacta .balance { -fx-padding:11 15; }
+.clientes:compacta .titulo-ventas { -fx-padding:13 0 4; }
+.clientes:compacta .venta-reciente { -fx-min-height:35; }
+.clientes:compacta .inferior { -fx-padding:0 18 8; }
+.clientes:estrecha .pestanas .button { -fx-font-size:10.8; }
+.clientes:estrecha .filtros { -fx-padding:11 9; }
+.clientes:estrecha .franja { -fx-padding:12 16; }
+.clientes:estrecha #datos { -fx-hgap:14; }
+.clientes:estrecha .contacto { -fx-padding:11 15; }
+.clientes:estrecha #datos .negrita { -fx-font-size:12; }
+.clientes:estrecha .balance { -fx-spacing:11; -fx-padding:10; }
+.clientes:estrecha .ver-cuenta { -fx-padding:0 10; }
+.clientes:estrecha .actividad { -fx-padding:2 0 2 11; }
+.clientes:estrecha .importe { -fx-font-size:20; }
+.clientes:estrecha .inferior { -fx-padding:0 15 8; }
+.clientes:estrecha .secundario { -fx-font-size:11.5; }
+.dialogo-cliente { -fx-padding:10 16 16; }
+.dialogo-cliente .titulo-edicion { -fx-font-size:21; -fx-font-weight:bold; }
+.dialogo-cliente .etiqueta { -fx-font-size:13; -fx-font-weight:bold; }
+.dialogo-cliente .ayuda { -fx-font-size:13; -fx-text-fill:#655f78; }
+.dialogo-cliente .error-cliente, .dialogo-cliente .proteccion {
+    -fx-padding:12; -fx-background-radius:9; -fx-font-size:13;
+}
+.dialogo-cliente .error-cliente { -fx-background-color:#fff0f4; -fx-text-fill:#ac1b43; }
+.dialogo-cliente .proteccion { -fx-background-color:#f5f1ff; -fx-text-fill:#544474; }
+.dialogo-cliente .revision { -fx-border-width:1 0 0; -fx-border-color:#edeaf3; -fx-padding:11 0 0; }
+.dialogo-cliente .eliminar { -fx-text-fill:#af214a; -fx-border-color:transparent; }
+.dialogo-cliente .eliminar .trazo { -fx-stroke:#af214a; }
+.dialogo-cliente .eliminar:hover { -fx-background-color:#ffedf2; }
+.dialogo-cliente .peligro { -fx-text-fill:white; -fx-background-color:#ae234a; -fx-border-color:#ae234a; }
+.dialogo-cliente .peligro:hover { -fx-background-color:#8c1639; }
+.dialogo-cliente .confirmar .trazo { -fx-stroke:white; }
+.dialogo-cliente .deshacer { -fx-text-fill:#6133b7; -fx-background-color:#f5f1ff; }
+.dialogo-cliente .deshacer:hover { -fx-background-color:#ece3ff; }
+.clientes #listaClientes .scroll-bar:vertical {
+    -fx-background-color:white; -fx-pref-width:10; -fx-padding:1;
+}
+.clientes #listaClientes .scroll-bar:vertical .track { -fx-background-color:transparent; -fx-border-color:transparent; }
+.clientes #listaClientes .scroll-bar:vertical .thumb {
+    -fx-background-color:#dbd3ed; -fx-background-radius:8; -fx-background-insets:1;
+}
+.clientes #listaClientes .scroll-bar:vertical .thumb:hover { -fx-background-color:#ad94e6; }
+.clientes #listaClientes .scroll-bar:vertical .increment-button,
+.clientes #listaClientes .scroll-bar:vertical .decrement-button { -fx-padding:0; -fx-background-color:transparent; }
+.clientes #listaClientes .scroll-bar:vertical .increment-arrow,
+.clientes #listaClientes .scroll-bar:vertical .decrement-arrow { -fx-shape:""; -fx-padding:0; }
+.clientes .buscador .text-field { -fx-alignment:center-left; }

@@ -1,0 +1,75 @@
+name: Prueba de actualizaciones para Windows
+
+on:
+  push:
+    branches: [feat/actualizaciones]
+    paths: [.github/workflows/prueba-actualizaciones.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: multigrafica-demo-04
+  cancel-in-progress: false
+
+jobs:
+  prueba:
+    if: github.repository == 'ValentinoL09/CuentasCorrientes_Aplicacion' && github.event.before == '8b8e6859892c35c19845d684cea327cfb6cd83d4'
+    runs-on: windows-2022
+    timeout-minutes: 18
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Compilar y ejecutar las pruebas con Java 17
+        shell: pwsh
+        run: |
+          $env:JAVA_HOME = $env:JAVA_HOME_17_X64
+          $env:Path = "$env:JAVA_HOME\bin;$env:Path"
+          "JAVA_HOME=$env:JAVA_HOME" | Out-File -Append $env:GITHUB_ENV
+          "$env:JAVA_HOME\bin" | Out-File -Append $env:GITHUB_PATH
+          mvn -B -ntp clean package
+          if ($LASTEXITCODE) { throw "Falló la compilación o una prueba" }
+
+      - name: Firmar los paquetes de prueba con una clave efímera
+        shell: pwsh
+        run: |
+          $jar = "target/bd_MultiGraficaAlvear-1.0-SNAPSHOT.jar"
+          java "-Dfile.encoding=UTF-8" -cp target/classes distribucion/Empaquetar.java internet $jar $jar "$env:RUNNER_TEMP/demo"
+          if ($LASTEXITCODE) { throw "Falló el empaquetado" }
+          Get-ChildItem "$env:RUNNER_TEMP/demo/publicar" -File | Get-FileHash -Algorithm SHA256
+
+      - name: Publicar exclusivamente la prueba de Internet
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $dir = "$env:RUNNER_TEMP/demo/publicar"
+          $archivos = @("$dir/Multigrafica-Demo-04-Windows.zip", "$dir/actualizacion.mg", "$dir/Multigrafica-1.0.1.jar")
+          $notas = @"
+          Prueba de actualización desde 1.0.0 hasta 1.0.1 para Windows de 64 bits con Java 17 o posterior.
+
+          Descargá **Multigrafica-Demo-04-Windows.zip**, extraelo en una carpeta vacía y abrí **Iniciar.cmd**. Se generan datos ficticios en la PC. Al elegir **Nueva versión**, el programa descarga los otros dos archivos, verifica el paquete y respalda los datos antes de reiniciar.
+
+          Usá la demo únicamente con los datos de ejemplo. La instalación de trabajo debe permanecer separada.
+          "@
+          gh release create v1.0.1-prueba.1 @archivos --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --prerelease --latest=false --title "Multigráfica · Prueba de actualización por Internet" --notes "$notas"
+          if ($LASTEXITCODE) { throw "No se pudo crear la publicación de prueba" }
+
+      - name: Comprobar la descarga pública y el respaldo en una carpeta aislada
+        shell: pwsh
+        run: |
+          $prueba = "$env:GITHUB_WORKSPACE/distribucion/ProbarInternet.java"
+          $zip = "$env:RUNNER_TEMP/demo/publicar/Multigrafica-Demo-04-Windows.zip"
+          foreach ($intento in 1..3) {
+            $destino = "$env:RUNNER_TEMP/prueba-$intento"
+            Expand-Archive -LiteralPath $zip -DestinationPath $destino
+            Set-Location "$destino/Multigrafica-Demo-04-Windows"
+            java "-Dfile.encoding=UTF-8" "-Dmg.version=1.0.0" -cp programa/Multigrafica-1.0.0.jar $prueba
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Start-Sleep -Seconds 10
+          }
+          throw "No se pudo validar la descarga pública"

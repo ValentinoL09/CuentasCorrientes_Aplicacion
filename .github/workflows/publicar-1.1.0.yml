@@ -1,0 +1,142 @@
+name: Publicar y verificar Multigráfica 1.1.0
+
+on:
+  push:
+    branches: [feat/actualizaciones]
+    paths: [.github/workflows/publicar-1.1.0.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: multigrafica-estable-1-1-0
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    # Esta ejecución corresponde exclusivamente a la entrega firmada por el titular.
+    if: github.repository == 'ValentinoL09/CuentasCorrientes_Aplicacion' && github.event.before == '11821eacc57acd5f1b52b106d6b07a63ec32ba08'
+    runs-on: windows-2022
+    timeout-minutes: 18
+    permissions:
+      contents: write
+    env:
+      SHA_FICHA: b3aceb9964f75372f195816b7347ff55c2a06483698d857deaa591e18b84764f
+      SHA_JAR: cde351278b0970da3031aea23213656150af0ed2626e941fed4a3e99b1f38ff7
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Compilar y ejecutar pruebas en Windows con Java 17
+        shell: pwsh
+        run: |
+          $env:JAVA_HOME = $env:JAVA_HOME_17_X64
+          $env:Path = "$env:JAVA_HOME\bin;$env:Path"
+          "JAVA_HOME=$env:JAVA_HOME" | Out-File -Append $env:GITHUB_ENV
+          "$env:JAVA_HOME\bin" | Out-File -Append $env:GITHUB_PATH
+          mvn -B -ntp clean package
+          if ($LASTEXITCODE) { throw "Falló la compilación o una prueba" }
+          $fuentes = (Get-ChildItem distribucion/casa/*.java).FullName
+          javac -encoding UTF-8 -cp "target/bd_MultiGraficaAlvear-1.0-SNAPSHOT.jar" -d "$env:RUNNER_TEMP/asistentes" distribucion/Empaquetar.java @fuentes
+          if ($LASTEXITCODE) { throw "Falló la compilación de los asistentes de distribución" }
+
+      - name: Recuperar los dos adjuntos firmados y comprobar sus hashes
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib, os, pathlib, urllib.request, time
+          dir = pathlib.Path(os.environ["RUNNER_TEMP"]) / "entrega"
+          dir.mkdir()
+          # Objetos temporales de Git. Los archivos binarios no se agregan al árbol de fuentes.
+          def descargar(nombre, esperado, objetos):
+              ruta = dir / nombre
+              with ruta.open("xb") as salida:
+                  for sha in objetos:
+                      url = "https://api.github.com/repos/ValentinoL09/CuentasCorrientes_Aplicacion/git/blobs/" + sha
+                      req = urllib.request.Request(url, headers={
+                          "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                          "Accept": "application/vnd.github.raw+json",
+                          "User-Agent": "Multigrafica-Release"
+                      })
+                      for intento in range(3):
+                          try:
+                              with urllib.request.urlopen(req, timeout=60) as r:
+                                  datos = r.read()
+                              break
+                          except OSError:
+                              if intento == 2:
+                                  raise
+                              time.sleep(5)
+                      salida.write(datos)
+              if hashlib.sha256(ruta.read_bytes()).hexdigest() != esperado:
+                  raise ValueError("Hash incorrecto de " + nombre)
+              print(nombre, ruta.stat().st_size, esperado)
+
+          descargar("actualizacion.mg", os.environ["SHA_FICHA"], [
+              "dbe8c0a9c1d637002455c1a7206be8c6b3edd52c",
+          ])
+          descargar("Multigrafica-1.1.0.jar", os.environ["SHA_JAR"], [
+              "abadd8852b21b49d61fbc1f39525b29065a3ed73",
+              "f76111435a6fc1af440a20b18c1231aae7aa2354",
+              "96e18b08c36ae210c29240e4edd93d0c0f53bac6",
+              "f07147237055007402355d7688f00cafe8c45c86",
+              "3a3ef3e74893a996b67c274c44cffc220129b6f4",
+              "4de4f7b4ebb1eb0593c8706611e3c0428141952b",
+              "a08094bd701639259be70c3110900cb1ecc57501",
+          ])
+
+      - name: Verificar la firma y el canal de publicación
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP/entrega"
+          java "-Dfile.encoding=UTF-8" -cp "target/classes;$dir/Multigrafica-1.1.0.jar" distribucion/VerificarEntrega.java $dir 1.1.0
+          if ($LASTEXITCODE) { throw "Firma o versión incorrecta" }
+
+      - name: Publicar v1.1.0 como última versión estable
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $dir = "$env:RUNNER_TEMP/entrega"
+          $adjuntos = @("$dir/actualizacion.mg", "$dir/Multigrafica-1.1.0.jar")
+          $notas = @"
+          ## Respaldos y recuperación
+
+          - Consultá y filtrá el historial de respaldos. Podés abrir una copia anterior y verificar su integridad.
+          - Elegí la carpeta local, la frecuencia y cuántas copias automáticas conservar. Por defecto se revisan los cambios al iniciar, cada dos horas y al cerrar, con 15 copias automáticas locales.
+          - Si configurás un pendrive, los envíos pendientes se reintentan cuando vuelve a estar disponible.
+          - Antes de recuperar, compará los registros de clientes, ventas, pagos y servicios. El programa guarda una copia del estado actual para que puedas volver atrás.
+
+          **Al recuperar se reemplazan los datos actuales.** Los movimientos posteriores a la copia elegida dejarán de aparecer en la base activa.
+
+          ## Cómo actualizar
+
+          Desde una instalación compatible de Multigráfica para Windows, guardá los cambios, abrí **Actualizaciones** y elegí **Actualizar y reiniciar**. Podés pasar directamente a la 1.1.0. El programa verifica la firma y genera un respaldo local antes de reiniciar.
+
+          Los dos adjuntos son archivos de actualización. Se requiere una instalación del canal estable con la misma clave pública. La demo de Internet utiliza un canal independiente.
+          "@
+          gh release create v1.1.0 @adjuntos --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --latest --title "Multigráfica 1.1.0 · Respaldos y recuperación" --notes "$notas"
+          if ($LASTEXITCODE) { throw "Falló la publicación de la versión estable" }
+
+      - name: Probar la descarga pública y la detección desde 1.0.1, 1.0.2, 1.0.3, 1.0.5 y 1.1.0
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP/descarga"
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          $url = "https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/releases"
+          foreach ($intento in 1..5) {
+            if ($intento -gt 1) { Start-Sleep -Seconds 12 }
+            curl.exe --fail --silent --show-error --location --proto "=https" --max-time 90 "$url/latest/download/actualizacion.mg" --output "$dir/actualizacion.mg"
+            if ($LASTEXITCODE -or (Get-FileHash "$dir/actualizacion.mg").Hash -ne $env:SHA_FICHA) { continue }
+            curl.exe --fail --silent --show-error --location --proto "=https" --max-time 90 "$url/download/v1.1.0/Multigrafica-1.1.0.jar" --output "$dir/Multigrafica-1.1.0.jar"
+            if ($LASTEXITCODE -or (Get-FileHash "$dir/Multigrafica-1.1.0.jar").Hash -ne $env:SHA_JAR) { continue }
+            $verificado = $true
+            foreach ($anterior in @("1.0.2", "1.0.5", "1.0.1", "1.0.3")) {
+              java "-Dfile.encoding=UTF-8" -cp "target/classes;$dir/Multigrafica-1.1.0.jar" distribucion/VerificarEntrega.java $dir 1.1.0 $anterior
+              if ($LASTEXITCODE) { $verificado = $false; break }
+            }
+            if ($verificado) { exit 0 }
+          }
+          throw "No se pudo comprobar la descarga de la última versión estable"

@@ -1,0 +1,133 @@
+name: Publicar y verificar Multigráfica 1.0.1
+
+on:
+  push:
+    branches: [feat/actualizaciones]
+    paths: [.github/workflows/publicar-1.0.1.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: multigrafica-estable-1-0-1
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    # Esta ejecución corresponde exclusivamente a la entrega firmada por el titular.
+    if: github.repository == 'ValentinoL09/CuentasCorrientes_Aplicacion' && github.event.before == 'ae050e7c69dfca8d0e93a05ac3cb25aa0f1f7609'
+    runs-on: windows-2022
+    timeout-minutes: 18
+    permissions:
+      contents: write
+    env:
+      SHA_FICHA: e56e7d3736be8d8ad08102df2b3103ffb764aa978323ef882d965be3e2a62fb0
+      SHA_JAR: 6cdb671a42c92bacab8984acf5224b5b21566f600e1116a8d43e072a905b3dd7
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Compilar y ejecutar pruebas en Windows con Java 17
+        shell: pwsh
+        run: |
+          $env:JAVA_HOME = $env:JAVA_HOME_17_X64
+          $env:Path = "$env:JAVA_HOME\bin;$env:Path"
+          "JAVA_HOME=$env:JAVA_HOME" | Out-File -Append $env:GITHUB_ENV
+          "$env:JAVA_HOME\bin" | Out-File -Append $env:GITHUB_PATH
+          mvn -B -ntp clean package
+          if ($LASTEXITCODE) { throw "Falló la compilación o una prueba" }
+          $fuentes = (Get-ChildItem distribucion/casa/*.java).FullName
+          javac -encoding UTF-8 -cp "target/bd_MultiGraficaAlvear-1.0-SNAPSHOT.jar" -d "$env:RUNNER_TEMP/asistentes" distribucion/Empaquetar.java @fuentes
+          if ($LASTEXITCODE) { throw "Falló la compilación de los asistentes de distribución" }
+
+      - name: Recuperar los dos adjuntos firmados y comprobar sus hashes
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib, os, pathlib, urllib.request, time
+          dir = pathlib.Path(os.environ["RUNNER_TEMP"]) / "entrega"
+          dir.mkdir()
+          # Objetos temporales de Git. Los archivos binarios no se agregan al árbol de fuentes.
+          def descargar(nombre, esperado, objetos):
+              ruta = dir / nombre
+              with ruta.open("xb") as salida:
+                  for sha in objetos:
+                      url = "https://api.github.com/repos/ValentinoL09/CuentasCorrientes_Aplicacion/git/blobs/" + sha
+                      req = urllib.request.Request(url, headers={
+                          "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                          "Accept": "application/vnd.github.raw+json",
+                          "User-Agent": "Multigrafica-Release"
+                      })
+                      for intento in range(3):
+                          try:
+                              with urllib.request.urlopen(req, timeout=60) as r:
+                                  datos = r.read()
+                              break
+                          except OSError:
+                              if intento == 2:
+                                  raise
+                              time.sleep(5)
+                      salida.write(datos)
+              if hashlib.sha256(ruta.read_bytes()).hexdigest() != esperado:
+                  raise ValueError("Hash incorrecto de " + nombre)
+              print(nombre, ruta.stat().st_size, esperado)
+
+          descargar("actualizacion.mg", os.environ["SHA_FICHA"], ["32003c304d8d156ec4dcca972372c8b2b3187eff"])
+          descargar("Multigrafica-1.0.1.jar", os.environ["SHA_JAR"], [
+              "47691458e61223dacd386933435edd423fcffc09",
+              "ca3ad33a0e2fdd36aabd14ebfc3994471a8bdbe8",
+              "fab3a33eceb7d73e3b33829b90a10e1460783eea",
+              "25cca575773b5010fedf9deae922e806e43829a0",
+              "45e65f09cb291bb2cefbe69e0bd65528cc957b1a",
+              "199757db90737f32047653ee497514e62c5903e8",
+              "7f0c02c599335b6bc7b8c3885fb71fba71985849",
+          ])
+
+      - name: Verificar la firma y el canal de publicación
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP/entrega"
+          java "-Dfile.encoding=UTF-8" -cp "target/classes;$dir/Multigrafica-1.0.1.jar" distribucion/VerificarEntrega.java $dir 1.0.1
+          if ($LASTEXITCODE) { throw "Firma o versión incorrecta" }
+
+      - name: Publicar v1.0.1 como última versión estable
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $dir = "$env:RUNNER_TEMP/entrega"
+          $adjuntos = @("$dir/actualizacion.mg", "$dir/Multigrafica-1.0.1.jar")
+          $notas = @"
+          ## Historial de ventas
+
+          - Buscá por el texto del detalle, por cliente o por número de venta. La búsqueda admite palabras con o sin tildes.
+          - Filtrá por **Sin pagos**, **Pago parcial** o **Saldadas**. Podés combinar el filtro con la búsqueda y ver la cantidad de resultados.
+          - Elegí **Limpiar** para volver al historial completo.
+
+          ## Cómo actualizar
+
+          En una instalación compatible de Multigráfica 1.0.0 para Windows, guardá los cambios y abrí **Actualizaciones**. Elegí **Actualizar y reiniciar**. El programa verifica la firma y genera un respaldo local antes de reiniciar.
+
+          Los dos adjuntos son archivos de actualización. Se requiere una instalación del canal estable con la misma clave pública. La demo de Internet utiliza un canal independiente.
+          "@
+          gh release create v1.0.1 @adjuntos --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --latest --title "Multigráfica 1.0.1 · Historial de ventas" --notes "$notas"
+          if ($LASTEXITCODE) { throw "Falló la publicación de la versión estable" }
+
+      - name: Probar la descarga pública y la detección desde 1.0.0 y 1.0.1
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP/descarga"
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          $url = "https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/releases"
+          foreach ($intento in 1..5) {
+            if ($intento -gt 1) { Start-Sleep -Seconds 12 }
+            curl.exe --fail --silent --show-error --location --proto "=https" --max-time 90 "$url/latest/download/actualizacion.mg" --output "$dir/actualizacion.mg"
+            if ($LASTEXITCODE -or (Get-FileHash "$dir/actualizacion.mg").Hash -ne $env:SHA_FICHA) { continue }
+            curl.exe --fail --silent --show-error --location --proto "=https" --max-time 90 "$url/download/v1.0.1/Multigrafica-1.0.1.jar" --output "$dir/Multigrafica-1.0.1.jar"
+            if ($LASTEXITCODE -or (Get-FileHash "$dir/Multigrafica-1.0.1.jar").Hash -ne $env:SHA_JAR) { continue }
+            java "-Dfile.encoding=UTF-8" -cp "target/classes;$dir/Multigrafica-1.0.1.jar" distribucion/VerificarEntrega.java $dir 1.0.1 1.0.0
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+          }
+          throw "No se pudo comprobar la descarga de la última versión estable"

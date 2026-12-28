@@ -1,28 +1,54 @@
 package com.alvear.multigraficaalvear.config;
 
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
 public class DatabaseInitializer {
 
-    public static void initializeDatabase() {
-        Connection connection = DatabaseConnection.getInstance().getConnection();
+    public static void initializeDatabase() throws SQLException {
+        initializeDatabase(DatabaseConnection.getInstance().getConnection());
+    }
+
+    public static void initializeDatabase(Connection connection) throws SQLException {
+        try (Statement stmt = connection.createStatement()) {
+            stmt.execute("PRAGMA foreign_keys = ON");
+        }
+        Transaccion.ejecutar(connection, () -> crearTablas(connection));
+    }
+
+    private static boolean tieneColumna(Statement stmt, String tabla, String columna) throws SQLException {
+        try (ResultSet rs = stmt.executeQuery("PRAGMA table_info(" + tabla + ")")) {
+            while (rs.next()) {
+                if (columna.equalsIgnoreCase(rs.getString("name"))) return true;
+            }
+        }
+        return false;
+    }
+
+    private static void crearTablas(Connection connection) throws SQLException {
 
         try (Statement stmt = connection.createStatement()) {
             String createClientesTable = "CREATE TABLE IF NOT EXISTS clientes (" +
                     "id INTEGER PRIMARY KEY AUTOINCREMENT," +
-                    "nombre_cliente TEXT NOT NULL," +
+                    "nombre_empresa TEXT NOT NULL," +
+                    "encargado TEXT," +
+                    "telefono_alternativo TEXT," +
                     "telefono TEXT," +
                     "cuit TEXT UNIQUE," +
                     "correo TEXT" +
                     ")";
             stmt.execute(createClientesTable);
 
-            try {
-                stmt.execute("ALTER TABLE clientes ADD COLUMN detalle TEXT");
-            } catch (SQLException e) {
-                // Si la columna ya existe, lo ignora silenciosamente.
+            // Las instalaciones antiguas creaban nombre_cliente con restricción NOT NULL.
+            if (!tieneColumna(stmt, "clientes", "nombre_empresa")) {
+                stmt.execute("ALTER TABLE clientes RENAME COLUMN nombre_cliente TO nombre_empresa");
+            }
+            for (String columna : new String[]{"encargado", "telefono_alternativo", "detalle"}) {
+                if (!tieneColumna(stmt, "clientes", columna)) {
+                    stmt.execute("ALTER TABLE clientes ADD COLUMN " + columna + " TEXT");
+                }
             }
 
             String createTiposVentaTable = "CREATE TABLE IF NOT EXISTS tipos_venta (" +
@@ -63,7 +89,6 @@ public class DatabaseInitializer {
                     ")";
             stmt.execute(createAuditoriaTable);
 
-            // AGREGAMOS detalle TEXT a la creación original
             String createServiciosTable = "CREATE TABLE IF NOT EXISTS servicios (" +
                     "id INTEGER PRIMARY KEY AUTOINCREMENT," +
                     "nombre TEXT NOT NULL," +
@@ -73,12 +98,13 @@ public class DatabaseInitializer {
                     ")";
             stmt.execute(createServiciosTable);
 
-            // TÉCNICA DE MIGRACIÓN: Si la tabla ya existe de antes, le inyectamos la columna.
-            // Si la columna ya existe, el catch ignora el error silenciosamente.
-            try {
+            if (!tieneColumna(stmt, "servicios", "detalle")) {
                 stmt.execute("ALTER TABLE servicios ADD COLUMN detalle TEXT");
-            } catch (SQLException e) {
-                // La columna ya existe, no hacemos nada.
+            }
+
+            // NULL mantiene la sugerencia automática, incluso para los servicios anteriores.
+            if (!tieneColumna(stmt, "servicios", "icono")) {
+                stmt.execute("ALTER TABLE servicios ADD COLUMN icono TEXT");
             }
 
             String createDetalleVentasTable = "CREATE TABLE IF NOT EXISTS detalle_ventas (" +
@@ -92,14 +118,30 @@ public class DatabaseInitializer {
                     ")";
             stmt.execute(createDetalleVentasTable);
 
-            try {
-                stmt.execute("ALTER TABLE ventas ADD COLUMN detalle TEXT");
-            } catch (SQLException e) {
-                // Si la columna ya existe, lo ignora.
+            // Las ventas anteriores solo conocen el nombre que tiene el servicio al migrar.
+            if (!tieneColumna(stmt, "detalle_ventas", "nombre_servicio")) {
+                stmt.execute("ALTER TABLE detalle_ventas ADD COLUMN nombre_servicio TEXT");
+                stmt.execute("""
+                        UPDATE detalle_ventas
+                           SET nombre_servicio = (SELECT nombre FROM servicios WHERE id = detalle_ventas.servicio_id)
+                        """);
             }
+            // También cubre las ventas que se carguen con una versión anterior tras una reversión.
+            stmt.execute("""
+                    CREATE TRIGGER IF NOT EXISTS guardar_nombre_servicio
+                    AFTER INSERT ON detalle_ventas WHEN NEW.nombre_servicio IS NULL
+                    BEGIN
+                        UPDATE detalle_ventas SET nombre_servicio =
+                            (SELECT nombre FROM servicios WHERE id = NEW.servicio_id)
+                        WHERE id = NEW.id;
+                    END
+                    """);
+            stmt.execute("CREATE INDEX IF NOT EXISTS detalle_por_servicio ON detalle_ventas(servicio_id, venta_id)");
 
-        } catch (SQLException e) {
-            System.err.println("Error al inicializar la base de datos: " + e.getMessage());
+            if (!tieneColumna(stmt, "ventas", "detalle")) {
+                stmt.execute("ALTER TABLE ventas ADD COLUMN detalle TEXT");
+            }
+            stmt.execute("CREATE INDEX IF NOT EXISTS pagos_venta_fecha ON pagos_cuenta_corriente(venta_id, fecha)");
         }
     }
 }

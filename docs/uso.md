@@ -1,0 +1,78 @@
+[Volver al proyecto](../README.md) · [Compilar y abrir el programa](desarrollo.md)
+
+# Guía de uso de Multigráfica Alvear
+
+Para hacer este recorrido, [abrí la aplicación en una carpeta nueva](desarrollo.md#abrir-la-aplicación) y usá datos ficticios. En una base vacía la primera venta será la número 1. En las capturas es la número 5 porque ya había cuatro ventas de ejemplo.
+
+## Registrar una venta
+
+1. En **Clientes → Nuevo cliente**, escribí `Taller Sur` en **Empresa o nombre** y elegí **Guardar cliente**.
+2. En **Servicios → Nuevo servicio**, cargá `Ploteo de vidriera`, categoría `Vinilos` y precio sugerido `100000`. Elegí **Guardar servicio**.
+3. En **Ventas → Nueva venta**, seleccioná ese cliente y ese servicio. Dejá la cantidad en 1 y presioná **Agregar**.
+4. En **Detalles de la venta**, escribí `Vinilo de corte para el frente del local`. En **Monto recibido**, ingresá `60000`. Revisá que el estado sea **Pago parcial** y que el saldo sea **$40.000**.
+5. Verificá la fecha y elegí **Finalizar venta → Confirmar venta**.
+
+En **Ventas → Historial de ventas**, buscá `vinilo` y seleccioná **Pago parcial**. El detalle debe mostrar $100.000 vendidos y $60.000 recibidos.
+
+**Para ensayar la corrección** del [caso de uso](../README.md#un-pago-mal-cargado) en la base de prueba, en el paso 4 elegí **Usar total** en lugar de ingresar la seña. Confirmá la venta por $100.000 y seguí el apartado siguiente. Si ya registraste la seña correcta, pasá a [cobrar el saldo](#cobrar-el-saldo).
+
+## Corregir un pago
+
+1. Abrí **Cuentas corrientes → Todos los clientes**. Si el cliente no tiene deudas, queda fuera del filtro **Con deuda**.
+2. Buscá al cliente por nombre o número de venta y seleccioná su ficha. Si la operación está saldada, comprobá que **Incluir saldadas** esté marcado.
+3. Seleccioná la venta y buscá el movimiento en **Historial de pagos**. Verificá su número y su fecha. Pulsá **Modificar**.
+4. Ingresá el **importe correcto de ese pago**. En el ejemplo corresponde `60000`. Los $40.000 representan lo que falta cobrar. Para los centavos usá coma, por ejemplo `1250,50`.
+5. Revisá el total pagado, el saldo de la venta y la deuda del cliente. Elegí **Guardar cambio** o **Cancelar**.
+
+El cambio conserva la fecha, el número del pago y las otras cuotas. También se puede corregir una entrega inicial si tiene su propio movimiento. El importe debe ser positivo y la suma de los pagos no puede superar el total de la venta. Esta opción no permite anular un pago.
+
+Si el saldo o el movimiento cambió en otra sesión, revisá los importes actualizados antes de volver a intentarlo. Cada corrección deja en `auditoria` el importe previo, el nuevo y la fecha y hora del cambio.
+
+**Ventas antiguas.** Si el acumulado supera la suma de movimientos, la diferencia se conserva como entrega inicial sin registro individual. Solo pueden editarse los pagos con un registro propio. Si el historial supera el acumulado de la venta, verificá los comprobantes antes de intervenir en los datos.
+
+## Cobrar el saldo
+
+Cuando el cliente haga una nueva entrega, seleccioná la venta en **Cuentas corrientes**. En **Nuevo pago** elegí la fecha del cobro, ingresá el importe o pulsá **Usar saldo**, y seleccioná **Registrar pago → Confirmar pago**.
+
+![Cuenta de Taller Sur con el primer pago de 60.000 pesos y un saldo de 40.000 por cobrar](capturas/cuentas.png)
+
+Al cobrar los $40.000 restantes, el historial debe mostrar dos pagos por $60.000 y $40.000. La venta queda saldada y se puede consultar en **Todos los clientes**.
+
+## Interpretar el cierre
+
+En **Caja diaria**, elegí el período. El cálculo incluye las dos fechas seleccionadas.
+
+| Indicador | Qué suma |
+| --- | --- |
+| Total vendido | Las ventas registradas en el período, aunque sigan impagas. |
+| Pendiente al cierre | Lo que quedaba por cobrar al final del período por esas ventas. Los pagos posteriores quedan fuera del cálculo. |
+| Total cobrado | Los pagos del período, incluidos los de ventas anteriores. |
+
+Si la venta se realiza el lunes y se termina de cobrar el martes, el cierre cambia según las fechas elegidas.
+
+| Período | Vendido | Pendiente al cierre | Cobrado |
+| --- | ---: | ---: | ---: |
+| Lunes | $100.000 | $40.000 | $60.000 |
+| Martes | $0 | $0 | $40.000 |
+| Lunes y martes | $100.000 | $0 | $100.000 |
+
+El martes se cobra una deuda del lunes. La columna de pendientes del martes solo considera las ventas del martes.
+
+**Exportar PDF** permite elegir el nombre y la carpeta. El informe abarca el período completo. Si filtrás la tabla, el pie muestra lo cobrado en las filas visibles. Al corregir un pago, el cambio se aplica a la fecha del movimiento original. Volvé a exportar los informes afectados.
+
+## Respaldos
+
+Desde el menú principal, entrá en **Respaldar datos**.
+
+- **Respaldar ahora** guarda una copia manual en la ubicación que elijas.
+- **Configurar** permite elegir la frecuencia, la carpeta local y cuántas copias automáticas conservar. Si activás **Guardar también en un pendrive** y lo retirás, el envío externo queda pendiente. Volvé a conectar el mismo dispositivo y revisá el estado en el historial.
+- **Abrir copia** incorpora una copia externa al historial. **Verificar copia** comprueba el archivo seleccionado sin reemplazar los datos de trabajo.
+- **Revisar recuperación** compara los recuentos de clientes, ventas, pagos y servicios. Para inspeccionar los datos sin restaurarlos, elegí **Cancelar**.
+
+**Confirmar una recuperación reemplaza los datos actuales.** Los movimientos posteriores a la copia dejarán de aparecer. El sistema guarda una copia **Antes de recuperar**. Antes de una recuperación real, conservá además un respaldo independiente y cerrá otras instancias del programa.
+
+## Actualizaciones para Windows
+
+En una instalación empaquetada, el panel **Actualizaciones** permite consultar una versión, posponerla o instalarla. Si hay formularios pendientes, volvé a completarlos antes de reiniciar. **Actualizar resumen** vuelve a consultar las ventas y las deudas del menú.
+
+La demo por Internet usa un canal de prueba independiente y crea datos ficticios en la PC. Si recibiste el ZIP de esa demo, extraelo en una carpeta nueva, consultá `LEEME.txt` y abrí `Iniciar.cmd`. La [guía de distribución](../distribucion/README.md) explica las diferencias entre la demo y el canal estable.

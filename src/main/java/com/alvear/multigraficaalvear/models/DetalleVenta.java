@@ -1,5 +1,7 @@
 package com.alvear.multigraficaalvear.models;
 
+import com.alvear.multigraficaalvear.utils.Importes;
+
 public class DetalleVenta {
 
     private int id;
@@ -75,7 +77,19 @@ public class DetalleVenta {
         this.nombreServicio = nombreServicio;
     }
 
+    /** Para artículos nuevos se exige un precio expresable en centavos. */
+    public long subtotalCentavos() {
+        long precio = Importes.validar(precioUnitario);
+        if (cantidad <= 0 || precio <= 0) {
+            throw new IllegalArgumentException("La cantidad y el precio deben ser mayores a cero.");
+        }
+        return Math.multiplyExact(precio, cantidad);
+    }
+
     public double getSubtotal() {
-        return this.cantidad * this.precioUnitario;
+        long precio = Importes.centavos(precioUnitario);
+        // Las ventas antiguas pueden tener fracciones de centavo. Conservar el redondeo del renglón.
+        if (precio / 100.0 != precioUnitario) return cantidad * precioUnitario;
+        return Math.multiplyExact(precio, cantidad) / 100.0;
     }
 }
