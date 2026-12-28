@@ -33,9 +33,11 @@ Para ventas antiguas, una diferencia positiva entre el total recibido y el histo
 
 ## Probar y compilar
 
-Usá un JDK 17 o posterior y Maven 3.9. Desde el directorio del proyecto ejecutá las pruebas con `mvn test`. Las pruebas de integración usan bases en memoria o en carpetas temporales, independientes del archivo de trabajo.
+Usá un JDK 17 o 24. Desde la raíz del proyecto ejecutá `.\mvnw.cmd test` en PowerShell o `./mvnw test` en Linux y macOS. La primera ejecución requiere Internet. Maven Wrapper descarga Maven 3.9.16 y verifica su suma SHA-256. No hace falta instalar Maven por separado.
 
-Para crear el ejecutable en Windows, usá `mvn clean package`. Al compilar desde otro sistema para Windows, agregá `-Djavafx.platform=win`. El archivo generado es `target/bd_MultiGraficaAlvear-1.0-SNAPSHOT.jar`.
+Las pruebas de integración usan bases en memoria o en carpetas temporales, independientes del archivo de trabajo.
+
+Para crear el ejecutable en Windows, usá `.\mvnw.cmd clean package`. Al compilar desde otro sistema para Windows, agregá `-Djavafx.platform=win`. El archivo generado es `target/bd_MultiGraficaAlvear-1.0-SNAPSHOT.jar`.
 
 Para probarlo, copiá el JAR a una carpeta vacía y abrí una terminal en esa carpeta. Ejecutá `java -jar bd_MultiGraficaAlvear-1.0-SNAPSHOT.jar`. Si la carpeta de trabajo carece de `multigrafica.db`, se crea una base nueva. Si existe, el inicio verifica el esquema y puede actualizar las columnas antiguas de clientes y agregar un índice.
 
@@ -43,12 +45,14 @@ Antes de usar datos reales, cerrá todas las instancias y guardá un respaldo in
 
 ## Pruebas automáticas en Windows
 
-Al subir cambios a una rama o abrir y actualizar un pull request, GitHub Actions compila el proyecto y ejecuta JUnit con Java 17 y 24. Ambos trabajos compilan para Java 17. El indicador de arriba corresponde a los envíos a `feat/actualizaciones`. El flujo de pruebas solo necesita `pom.xml` y `src`. No firma ni publica actualizaciones.
+Al subir cambios a una rama o abrir y actualizar un pull request, GitHub Actions compila el proyecto y ejecuta JUnit con Java 17 y 24. Ambos trabajos compilan para Java 17. El indicador de arriba corresponde a los envíos a `feat/actualizaciones`. El flujo compila desde las fuentes con el mismo Maven Wrapper del proyecto. No firma ni publica actualizaciones.
 
 En **Actions → Pruebas en Windows**, elegí una ejecución para ver los resultados por versión de Java. Podés descargar los informes durante 14 días. Descomprimí el archivo y abrí `site/jacoco/index.html` para explorar la cobertura por paquete y clase. Los resultados de JUnit están en `surefire-reports`. Si falla una prueba, el informe de cobertura puede ser parcial.
 
-Para repetir la verificación local, copiá solo `pom.xml` y `src` a una carpeta temporal vacía fuera del repositorio. Desde esa carpeta ejecutá `mvn -B -ntp -Pcobertura clean verify` y abrí `target/site/jacoco/index.html`. Así conservás los archivos de `target` que todavía están bajo seguimiento en Git. El perfil `cobertura` es opcional y no exige un porcentaje mínimo.
+Para repetir la verificación de GitHub Actions en una copia de desarrollo, ejecutá `.\mvnw.cmd -B -ntp -Pcobertura clean verify` en PowerShell. Abrí `target/site/jacoco/index.html` para consultar el informe. El perfil `cobertura` es opcional y no exige un porcentaje mínimo.
 
 ## Archivos de trabajo
 
-Mantené las bases, los respaldos y los reportes fuera del repositorio. El archivo `.gitignore` permite excluir archivos nuevos. Los archivos que ya están bajo seguimiento y las versiones anteriores permanecen en Git. Antes de compartir cambios, revisá los archivos preparados con `git diff --cached --name-only`.
+Antes de actualizar una copia antigua, cerrá la aplicación y guardá fuera del repositorio la base de datos, los PDF y las preferencias del editor que quieras conservar. Al incorporar la limpieza, Git puede retirar de esa copia los archivos que antes estaban bajo seguimiento.
+
+Mantené las instalaciones, las bases de trabajo, los respaldos y las claves de firma fuera del repositorio. Maven regenera `target` al compilar. Revisá los archivos preparados con `git diff --cached --name-only` antes de compartir un cambio.

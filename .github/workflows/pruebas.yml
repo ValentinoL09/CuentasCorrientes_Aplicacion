@@ -30,6 +30,10 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /.gitattributes
+            /.mvn/wrapper/maven-wrapper.properties
+            /mvnw
+            /mvnw.cmd
             /pom.xml
             /src/
 
@@ -39,15 +43,17 @@ jobs:
           distribution: temurin
           java-version: ${{ matrix.java }}
           cache: maven
-          cache-dependency-path: pom.xml
+          cache-dependency-path: |
+            pom.xml
+            .mvn/wrapper/maven-wrapper.properties
 
       - name: Compilar y ejecutar las pruebas con cobertura
         id: verificar
-        run: mvn -B -ntp -Pcobertura clean verify
+        run: .\mvnw.cmd -B -ntp -Pcobertura clean verify
 
       - name: Recuperar cobertura parcial si fallaron las pruebas
         if: ${{ failure() && steps.verificar.outcome == 'failure' && hashFiles('target/jacoco.exec') != '' }}
-        run: mvn -B -ntp -Pcobertura jacoco:report
+        run: .\mvnw.cmd -B -ntp -Pcobertura jacoco:report
 
       - name: Resumir las pruebas y la cobertura
         if: ${{ !cancelled() && steps.verificar.outcome != 'skipped' }}
