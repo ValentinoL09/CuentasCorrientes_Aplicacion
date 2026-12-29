@@ -1,5 +1,6 @@
 package com.alvear.multigraficaalvear.daos;
 
+import com.alvear.multigraficaalvear.caja.Cierre.Resumen;
 import com.alvear.multigraficaalvear.config.DatabaseInitializer;
 import com.alvear.multigraficaalvear.models.DetalleVenta;
 import com.alvear.multigraficaalvear.models.Servicio;
@@ -103,7 +104,7 @@ class RegistroVentaTest {
         assertEquals(1, pagos.size());
         assertEquals(DIA, pagos.get(0).getFecha());
         assertEquals(15.07, pagos.get(0).getMontoPagado());
-        assertEquals(new CajaDAO.Resumen(20.60, 5.53, 15.07), new CajaDAO(db).calcular(DIA, DIA));
+        assertEquals(new Resumen(20.60, 5.53, 15.07), new CajaDAO(db).calcular(DIA, DIA));
     }
 
     @Test void sinEntregaNoCreaMovimientoYEntregaCompletaCreaUno() throws SQLException {

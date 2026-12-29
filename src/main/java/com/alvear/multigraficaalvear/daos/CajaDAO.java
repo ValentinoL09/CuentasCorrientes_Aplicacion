@@ -1,5 +1,12 @@
 package com.alvear.multigraficaalvear.daos;
 
+import com.alvear.multigraficaalvear.caja.Cierre;
+import com.alvear.multigraficaalvear.caja.Cierre.Abono;
+import com.alvear.multigraficaalvear.caja.Cierre.Resumen;
+import com.alvear.multigraficaalvear.caja.PeriodoCaja;
+import com.alvear.multigraficaalvear.caja.RepositorioCaja;
+import com.alvear.multigraficaalvear.caja.ServicioCaja;
+import com.alvear.multigraficaalvear.caja.VentaConPagos;
 import com.alvear.multigraficaalvear.config.DatabaseConnection;
 import com.alvear.multigraficaalvear.utils.Importes;
 
@@ -9,29 +16,9 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
+import java.util.function.Consumer;
 
-public class CajaDAO {
-    public record Resumen(double ventas, double pendiente, double cobrado) {}
-
-    // El detalle usa centavos. Solo se convierte a pesos para el informe existente.
-    public record Abono(int id, LocalDate fecha, long monto, boolean anticipoHistorico) {}
-    public record VentaAlCierre(int id, int clienteId, String cliente, String detalle, LocalDate fecha,
-                                long total, long saldo, List<Abono> abonos) {
-        public VentaAlCierre { abonos = List.copyOf(abonos); }
-    }
-    public enum Tipo { VENTA, PAGO, ANTERIOR }
-    public record Movimiento(LocalDate fecha, VentaAlCierre venta, Tipo tipo, long cobrado) {
-        public long vendido() { return tipo == Tipo.VENTA ? venta.total() : 0; }
-    }
-    public record Cierre(long vendido, long propio, long anteriores, int cantidad, List<Movimiento> movimientos) {
-        public Cierre { movimientos = List.copyOf(movimientos); }
-        public long pendiente() { return vendido - propio; }
-        public long cobrado() { return Math.addExact(propio, anteriores); }
-        public Resumen resumen() { return new Resumen(vendido / 100d, pendiente() / 100d, cobrado() / 100d); }
-    }
-
+public class CajaDAO implements RepositorioCaja {
     private final Connection connection;
 
     public CajaDAO() {
@@ -42,8 +29,13 @@ public class CajaDAO {
         this.connection = connection;
     }
 
+    // Los accesos por fechas conservan el cálculo único que usa la pantalla.
     public Resumen calcular(LocalDate inicio, LocalDate fin) throws SQLException {
         return consultar(inicio, fin).resumen();
+    }
+
+    public Cierre consultar(LocalDate inicio, LocalDate fin) throws SQLException {
+        return new ServicioCaja(this).consultar(new PeriodoCaja(inicio, fin));
     }
 
     // Una lectura para la tabla, las tarjetas y el detalle. También necesitamos los abonos
@@ -65,18 +57,13 @@ public class CajaDAO {
             ORDER BY r.id DESC, p.fecha, p.id
             """;
 
-    public Cierre consultar(LocalDate inicio, LocalDate fin) throws SQLException {
-        if (inicio == null || fin == null || inicio.isAfter(fin) || fin.isAfter(LocalDate.now())) {
-            throw new IllegalArgumentException("Elegí un período válido hasta hoy.");
-        }
-        List<Movimiento> filas = new ArrayList<>();
-        long vendido = 0, propio = 0, anteriores = 0;
-        int cantidad = 0;
+    @Override
+    public void leer(PeriodoCaja periodo, Consumer<VentaConPagos> destino) throws SQLException {
         try (var stmt = connection.prepareStatement(CONSULTA)) {
-            stmt.setString(1, inicio.toString());
-            stmt.setString(2, fin.toString());
-            stmt.setString(3, inicio.toString());
-            stmt.setString(4, fin.toString());
+            stmt.setString(1, periodo.inicio().toString());
+            stmt.setString(2, periodo.fin().toString());
+            stmt.setString(3, periodo.inicio().toString());
+            stmt.setString(4, periodo.fin().toString());
             try (var rs = stmt.executeQuery()) {
                 boolean hayFila = rs.next();
                 while (hayFila) {
@@ -87,46 +74,18 @@ public class CajaDAO {
                     LocalDate fecha = fecha(rs, "fecha", id);
                     long total = Importes.centavos(rs.getDouble("monto_total"));
                     long recibido = Importes.centavos(rs.getDouble("monto_recibido"));
-                    if (recibido < 0 || recibido > total) throw inconsistente(id);
-                    List<Abono> abonos = new ArrayList<>();
-                    long sinRegistro = recibido, saldo = total - recibido;
+                    var pagos = new ArrayList<Abono>();
                     do {
                         if (rs.getObject("pago") != null) {
-                            LocalDate dia = fecha(rs, "fecha_pago", id);
-                            long monto = Importes.centavos(rs.getDouble("monto_pagado"));
-                            if (dia.isBefore(fecha) || monto < 0 || monto > sinRegistro) throw inconsistente(id);
-                            sinRegistro -= monto;
-                            if (dia.isAfter(fin)) saldo += monto;
-                            else abonos.add(new Abono(rs.getInt("pago"), dia, monto, false));
+                            pagos.add(new Abono(rs.getInt("pago"), fecha(rs, "fecha_pago", id),
+                                    Importes.centavos(rs.getDouble("monto_pagado")), false));
                         }
                         hayFila = rs.next();
                     } while (hayFila && rs.getInt("id") == id);
-
-                    if (sinRegistro > 0) abonos.add(0, new Abono(0, fecha, sinRegistro, true));
-                    var venta = new VentaAlCierre(id, clienteId, nombre, detalle, fecha, total, saldo, abonos);
-                    boolean anterior = fecha.isBefore(inicio);
-                    long entrega = 0;
-                    for (Abono abono : abonos) {
-                        if (abono.fecha().isBefore(inicio)) continue;
-                        if (anterior) anteriores = Math.addExact(anteriores, abono.monto());
-                        else propio = Math.addExact(propio, abono.monto());
-                        // La fila de venta reúne lo recibido ese día. El detalle conserva cada pago.
-                        if (abono.fecha().equals(fecha)) entrega += abono.monto();
-                        else filas.add(new Movimiento(abono.fecha(), venta, anterior ? Tipo.ANTERIOR : Tipo.PAGO, abono.monto()));
-                    }
-                    if (!anterior) {
-                        cantidad++;
-                        vendido = Math.addExact(vendido, total);
-                        filas.add(new Movimiento(fecha, venta, Tipo.VENTA, entrega));
-                    }
+                    destino.accept(new VentaConPagos(id, clienteId, nombre, detalle, fecha, total, recibido, pagos));
                 }
             }
-            Math.addExact(propio, anteriores);
-        } catch (ArithmeticException ex) {
-            throw new SQLException("El total supera el límite permitido. Elegí un período más corto.", ex);
         }
-        filas.sort(Comparator.comparing(Movimiento::fecha).thenComparingInt(m -> m.venta().id()).reversed());
-        return new Cierre(vendido, propio, anteriores, cantidad, filas);
     }
 
     private static LocalDate fecha(ResultSet rs, String campo, int id) throws SQLException {

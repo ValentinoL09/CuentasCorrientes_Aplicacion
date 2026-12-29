@@ -1,5 +1,6 @@
 package com.alvear.multigraficaalvear.daos;
 
+import com.alvear.multigraficaalvear.caja.Cierre.Resumen;
 import com.alvear.multigraficaalvear.config.DatabaseInitializer;
 import com.alvear.multigraficaalvear.models.DetalleVenta;
 import com.alvear.multigraficaalvear.models.Pago;
@@ -83,9 +84,9 @@ class CuentasCorrientesTest {
         assertEquals(original.getId(), pago(0).getId());
         assertEquals(siguiente, pago(0).getFecha());
         assertEquals(1, pagos.obtenerPorVenta(v.getId()).size());
-        assertEquals(new CajaDAO.Resumen(100000, 100000, 0), caja.calcular(inicio, inicio));
-        assertEquals(new CajaDAO.Resumen(0, 0, 60000), caja.calcular(siguiente, siguiente));
-        assertEquals(new CajaDAO.Resumen(100000, 40000, 60000), caja.calcular(inicio, siguiente));
+        assertEquals(new Resumen(100000, 100000, 0), caja.calcular(inicio, inicio));
+        assertEquals(new Resumen(0, 0, 60000), caja.calcular(siguiente, siguiente));
+        assertEquals(new Resumen(100000, 40000, 60000), caja.calcular(inicio, siguiente));
         String registro = consultar("SELECT datos_anteriores FROM auditoria WHERE registro_id = " + original.getId());
         assertTrue(registro.contains("100000.00"));
         assertTrue(registro.contains("60000.00"));
@@ -96,7 +97,7 @@ class CuentasCorrientesTest {
         Venta v = vender(100000, 100000);
         pagos.corregirMonto(v, pago(0), 25000);
         assertEquals(75000, ultima().getSaldoPendiente());
-        assertEquals(new CajaDAO.Resumen(100000, 75000, 25000), caja.calcular(inicio, inicio));
+        assertEquals(new Resumen(100000, 75000, 25000), caja.calcular(inicio, inicio));
     }
 
     @Test
@@ -109,7 +110,7 @@ class CuentasCorrientesTest {
         assertEquals(30000, pago(0).getMontoPagado());
         assertEquals(50000, pago(1).getMontoPagado());
         assertEquals(20000, pago(2).getMontoPagado());
-        assertEquals(new CajaDAO.Resumen(100000, 70000, 30000), caja.calcular(inicio, inicio));
+        assertEquals(new Resumen(100000, 70000, 30000), caja.calcular(inicio, inicio));
         assertEquals(70000, caja.calcular(siguiente, siguiente).cobrado());
     }
 
@@ -167,7 +168,7 @@ class CuentasCorrientesTest {
         assertEquals(0, borradores.cantidad());
         assertEquals(1, pagos.obtenerPorVenta(v.getId()).size());
         assertEquals("2", consultar("SELECT COUNT(*) FROM auditoria"));
-        assertEquals(new CajaDAO.Resumen(100000, 40000, 60000), caja.calcular(inicio, siguiente));
+        assertEquals(new Resumen(100000, 40000, 60000), caja.calcular(inicio, siguiente));
     }
 
     @Test
@@ -240,8 +241,8 @@ class CuentasCorrientesTest {
         ejecutar("INSERT INTO ventas(cliente_id, monto_total, monto_recibido, fecha) VALUES(1, 100, 30, '2025-01-02')");
         pagos.registrar(ultima(), new Pago(ultima().getId(), 50, siguiente));
         pagos.corregirMonto(ultima(), pago(0), 40);
-        assertEquals(new CajaDAO.Resumen(100, 70, 30), caja.calcular(inicio, inicio));
-        assertEquals(new CajaDAO.Resumen(100, 30, 70), caja.calcular(inicio, siguiente));
+        assertEquals(new Resumen(100, 70, 30), caja.calcular(inicio, inicio));
+        assertEquals(new Resumen(100, 30, 70), caja.calcular(inicio, siguiente));
     }
 
     @Test
@@ -267,6 +268,6 @@ class CuentasCorrientesTest {
         assertEquals(0, ultima().getSaldoPendiente());
         pagos.corregirMonto(ultima(), pago(1), 0.19);
         assertEquals(0.01, ultima().getSaldoPendiente());
-        assertEquals(new CajaDAO.Resumen(0.30, 0.01, 0.29), caja.calcular(inicio, inicio));
+        assertEquals(new Resumen(0.30, 0.01, 0.29), caja.calcular(inicio, inicio));
     }
 }

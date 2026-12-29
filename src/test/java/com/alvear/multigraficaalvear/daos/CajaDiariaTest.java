@@ -14,7 +14,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.time.LocalDate;
 
-import static com.alvear.multigraficaalvear.daos.CajaDAO.*;
+import static com.alvear.multigraficaalvear.caja.Cierre.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CajaDiariaTest {

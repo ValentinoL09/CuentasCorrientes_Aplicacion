@@ -42,7 +42,9 @@ Al cobrar los $40.000 restantes, el historial debe mostrar dos pagos por $60.000
 
 ## Interpretar el cierre
 
-En **Caja diaria**, elegí el período. El cálculo incluye las dos fechas seleccionadas.
+En **Caja diaria**, elegí el período. El cálculo incluye las dos fechas seleccionadas. **Esta semana** abarca desde el lunes hasta hoy y **Este mes** desde el primer día del mes hasta hoy.
+
+**Buscar movimientos.** Usá `1`, `#1` o `# 1` para ver los movimientos de la venta #1 dentro del período. Si tiene varios pagos en días distintos, pueden aparecer varias filas de la misma venta. Para buscar cifras dentro de un nombre o detalle, incluí una palabra, por ejemplo `Ruta 1` o `Calendarios 2027`. Podés combinar la búsqueda con los filtros de movimientos. Al cambiar de período se limpian los filtros.
 
 | Indicador | Qué suma |
 | --- | --- |

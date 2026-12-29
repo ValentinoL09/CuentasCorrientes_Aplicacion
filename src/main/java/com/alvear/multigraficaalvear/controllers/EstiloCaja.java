@@ -1,6 +1,7 @@
 package com.alvear.multigraficaalvear.controllers;
 
-import com.alvear.multigraficaalvear.daos.CajaDAO.*;
+import com.alvear.multigraficaalvear.caja.Cierre.*;
+import com.alvear.multigraficaalvear.caja.PeriodoCaja;
 import com.alvear.multigraficaalvear.models.Cliente;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -22,7 +23,6 @@ import static com.alvear.multigraficaalvear.controllers.EstiloVentas.*;
 final class EstiloCaja {
     private EstiloCaja() {}
     private static final DateTimeFormatter CORTA = DateTimeFormatter.ofPattern("dd/MM");
-    record Rango(LocalDate desde, LocalDate hasta) {}
 
     static void valor(Label etiqueta, long monto) {
         String importe = dinero(monto);
@@ -139,9 +139,9 @@ final class EstiloCaja {
         return calendario;
     }
 
-    static Optional<Rango> periodo(Node padre, LocalDate inicio, LocalDate fin) {
-        var desde = selector(inicio, "dpFechaInicio");
-        var hasta = selector(fin, "dpFechaFin");
+    static Optional<PeriodoCaja> periodo(Node padre, PeriodoCaja actual) {
+        var desde = selector(actual.inicio(), "dpFechaInicio");
+        var hasta = selector(actual.fin(), "dpFechaFin");
         var indicacion = texto("", "secundario");
         var campos = new HBox(16, new VBox(7, texto("Desde", "negrita"), desde),
                 new VBox(7, texto("Hasta", "negrita"), hasta));
@@ -151,7 +151,7 @@ final class EstiloCaja {
         Runnable validar = () -> {
             var a = desde.getValue();
             var b = hasta.getValue();
-            boolean ok = a != null && b != null && !a.isAfter(b) && !b.isAfter(LocalDate.now());
+            boolean ok = PeriodoCaja.valido(a, b, LocalDate.now());
             aplicar.setDisable(!ok);
             indicacion.setText(ok ? "El cálculo incluye ambas fechas." : "Revisá el orden de las fechas y que no sean futuras.");
         };
@@ -159,7 +159,7 @@ final class EstiloCaja {
         hasta.valueProperty().addListener(o -> validar.run());
         validar.run();
         return dialogo.showAndWait().filter(b -> b == ButtonType.OK)
-                .map(b -> new Rango(desde.getValue(), hasta.getValue()));
+                .map(b -> new PeriodoCaja(desde.getValue(), hasta.getValue()));
     }
 
     private static HBox linea(String concepto, long monto) {

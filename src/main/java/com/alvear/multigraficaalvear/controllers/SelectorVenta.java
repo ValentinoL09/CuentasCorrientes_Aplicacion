@@ -1,5 +1,6 @@
 package com.alvear.multigraficaalvear.controllers;
 
+import com.alvear.multigraficaalvear.utils.TextoBusqueda;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
@@ -9,8 +10,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.*;
 import javafx.stage.Popup;
-import java.text.Normalizer;
-import java.util.Locale;
+
 import java.util.function.*;
 
 import static com.alvear.multigraficaalvear.controllers.EstiloVentas.*;
@@ -119,8 +119,7 @@ final class SelectorVenta<T> extends SkinBase<ComboBox<T>> {
     }
 
     static String normal(String s) {
-        return Normalizer.normalize(s == null ? "" : s.strip(), Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
+        return TextoBusqueda.normal(s);
     }
 
     private void filtrar() {

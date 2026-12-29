@@ -1,6 +1,7 @@
 package com.alvear.multigraficaalvear.reportes;
 
-import com.alvear.multigraficaalvear.daos.CajaDAO.*;
+import com.alvear.multigraficaalvear.caja.Cierre;
+import com.alvear.multigraficaalvear.caja.Cierre.*;
 import com.itextpdf.text.pdf.PdfReader;
 import com.itextpdf.text.pdf.parser.PdfTextExtractor;
 import org.junit.jupiter.api.Test;

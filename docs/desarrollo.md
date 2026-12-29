@@ -78,6 +78,12 @@ Abrí `target/site/jacoco/index.html` para consultar la cobertura por paquete y 
 | [CajaDiariaTest](../src/test/java/com/alvear/multigraficaalvear/daos/CajaDiariaTest.java) | Separar los cobros del período de las ventas de días anteriores. |
 | [GestorRespaldosTest](../src/test/java/com/alvear/multigraficaalvear/respaldos/GestorRespaldosTest.java) | Comprobar los datos de una copia antes de recuperar. |
 
+### Cómo se calcula la caja
+
+[ServicioCaja](../src/main/java/com/alvear/multigraficaalvear/caja/ServicioCaja.java) valida el período y solicita una lectura de las ventas y sus pagos. [CalculadoraCierre](../src/main/java/com/alvear/multigraficaalvear/caja/CalculadoraCierre.java) reconstruye el saldo en centavos hasta la fecha elegida. Necesita el historial completo para distinguir un anticipo antiguo de un pago posterior al cierre.
+
+[FiltroMovimientos](../src/main/java/com/alvear/multigraficaalvear/caja/FiltroMovimientos.java) calcula las filas visibles y su subtotal. Las tarjetas y el PDF usan el cierre completo. [CierrePeriodoTest](../src/test/java/com/alvear/multigraficaalvear/daos/CierrePeriodoTest.java) comprueba el recorrido con SQLite en memoria y un PDF temporal.
+
 ### Resultados en Windows
 
 El flujo se ejecuta al subir cambios a una rama y al abrir o actualizar un pull request. Los dos entornos compilan para Java 17 con el Wrapper del proyecto. Este flujo se limita a las pruebas y a los informes. La insignia del README corresponde a los envíos a `main`.
