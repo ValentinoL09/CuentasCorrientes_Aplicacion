@@ -1,5 +1,8 @@
 package com.alvear.multigraficaalvear.controllers;
 
+import com.alvear.multigraficaalvear.models.CuentaCliente;
+import com.alvear.multigraficaalvear.utils.TextoBusqueda;
+
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -28,7 +31,7 @@ record ConsultaCuentas(List<CuentaCliente> cuentas) {
 
     Resultado filtrar(String busqueda, boolean soloDeuda, CuentaCliente.Orden orden,
                       Integer clienteId, Integer ventaId, boolean buscarVenta) {
-        String texto = SelectorVenta.normal(busqueda);
+        String texto = TextoBusqueda.nombre(busqueda);
         boolean numero = texto.matches("#?\\s*\\d+");
         var visibles = cuentas.stream()
                 .filter(c -> !soloDeuda || c.deuda() > 0)

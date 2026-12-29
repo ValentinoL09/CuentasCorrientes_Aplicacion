@@ -1,13 +1,14 @@
 package com.alvear.multigraficaalvear.controllers;
 
 import com.alvear.multigraficaalvear.models.Cliente;
+import com.alvear.multigraficaalvear.models.CuentaCliente;
 import com.alvear.multigraficaalvear.models.Venta;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 import java.util.List;
 
-import static com.alvear.multigraficaalvear.controllers.CuentaCliente.Orden;
+import static com.alvear.multigraficaalvear.models.CuentaCliente.Orden;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ConsultaCuentasTest {

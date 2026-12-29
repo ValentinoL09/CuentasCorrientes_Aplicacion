@@ -78,6 +78,14 @@ Abrí `target/site/jacoco/index.html` para consultar la cobertura por paquete y 
 | [CajaDiariaTest](../src/test/java/com/alvear/multigraficaalvear/daos/CajaDiariaTest.java) | Separar los cobros del período de las ventas de días anteriores. |
 | [GestorRespaldosTest](../src/test/java/com/alvear/multigraficaalvear/respaldos/GestorRespaldosTest.java) | Comprobar los datos de una copia antes de recuperar. |
 
+### Gestión de clientes
+
+[ServicioClientes](../src/main/java/com/alvear/multigraficaalvear/clientes/ServicioClientes.java) recibe un repositorio y coordina las consultas, el guardado y el historial de la sesión. [ConsultaClientes](../src/main/java/com/alvear/multigraficaalvear/clientes/ConsultaClientes.java) conserva los criterios de orden, filtro y selección al volver de la cuenta. El listado y las cuentas comparten el cálculo de deuda en centavos de [CuentaCliente](../src/main/java/com/alvear/multigraficaalvear/models/CuentaCliente.java).
+
+[DetectorDuplicados](../src/main/java/com/alvear/multigraficaalvear/clientes/DetectorDuplicados.java) construye un índice al abrir el formulario. Las coincidencias se calculan en memoria. [ReglasCliente](../src/main/java/com/alvear/multigraficaalvear/clientes/ReglasCliente.java) valida la propuesta antes de guardarla. Dentro de la transacción, [ClienteDAO](../src/main/java/com/alvear/multigraficaalvear/daos/ClienteDAO.java) comprueba el estado de la ficha y los conflictos de CUIT al agregarlo o cambiarlo. El historial solo se modifica si la operación termina correctamente.
+
+Para probar el flujo usá dos fichas llamadas Taller Sur con distintos encargados. Filtrá por el número de una de ellas y abrí **Nuevo cliente**. Escribí el mismo nombre con dos espacios. Comprobá que aparezcan las dos fichas, que puedas consultarlas sin perder el formulario y que un CUIT repetido impida guardar. [ProteccionClientesTest](../src/test/java/com/alvear/multigraficaalvear/controllers/ProteccionClientesTest.java) verifica el aislamiento de saldos y la reversión de cambios con SQLite en memoria.
+
 ### Cómo se calcula la caja
 
 [ServicioCaja](../src/main/java/com/alvear/multigraficaalvear/caja/ServicioCaja.java) valida el período y solicita una lectura de las ventas y sus pagos. [CalculadoraCierre](../src/main/java/com/alvear/multigraficaalvear/caja/CalculadoraCierre.java) reconstruye el saldo en centavos hasta la fecha elegida. Necesita el historial completo para distinguir un anticipo antiguo de un pago posterior al cierre.

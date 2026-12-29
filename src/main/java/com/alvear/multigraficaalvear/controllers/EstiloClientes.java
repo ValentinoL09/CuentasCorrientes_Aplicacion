@@ -1,5 +1,6 @@
 package com.alvear.multigraficaalvear.controllers;
 
+import com.alvear.multigraficaalvear.models.CuentaCliente;
 import com.alvear.multigraficaalvear.models.Venta;
 import com.alvear.multigraficaalvear.utils.Importes;
 import javafx.geometry.Pos;
@@ -11,7 +12,7 @@ import javafx.scene.shape.SVGPath;
 import java.util.function.Consumer;
 
 import static com.alvear.multigraficaalvear.controllers.ComponentesInicio.dinero;
-import static com.alvear.multigraficaalvear.controllers.DirectorioClientes.*;
+import static com.alvear.multigraficaalvear.clientes.ConsultaClientes.*;
 import static com.alvear.multigraficaalvear.controllers.EstiloVentas.*;
 
 final class EstiloClientes {

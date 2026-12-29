@@ -16,6 +16,18 @@ En **Ventas → Historial de ventas**, buscá `vinilo` y seleccioná **Pago parc
 
 **Para ensayar la corrección** del [caso de uso](../README.md#un-pago-mal-cargado) en la base de prueba, en el paso 4 elegí **Usar total** en lugar de ingresar la seña. Confirmá la venta por $100.000 y seguí el apartado siguiente. Si ya registraste la seña correcta, pasá a [cobrar el saldo](#cobrar-el-saldo).
 
+## Revisar coincidencias al cargar clientes
+
+Al abrir **Clientes → Nuevo cliente** o **Editar ficha**, solo el nombre es obligatorio. El formulario compara lo que escribís con todas las fichas, aunque tengas filtros activos en el directorio. La ficha que estás editando queda fuera de la comparación.
+
+- **Nombre.** El programa compara el nombre completo sin distinguir mayúsculas, tildes o espacios repetidos. Cada cliente conserva su nombre y su número.
+- **Teléfono y correo.** Ambos teléfonos se comparan por sus dígitos completos, incluso si el principal de un cliente figura como alternativo en otro. El correo se compara sin distinguir mayúsculas.
+- **CUIT.** Si los 11 dígitos ya pertenecen a otro cliente, el botón de guardado queda deshabilitado. Verificá la ficha o corregí el dato. La base vuelve a controlar el CUIT al guardar.
+
+Si aparecen varias coincidencias, desplazate por la lista. **Ver ficha** abre los datos en modo de lectura. Con **Volver al formulario** recuperás lo que estabas escribiendo. Si ya existe el cliente, cancelá el alta y buscá su número en el directorio, por ejemplo `#012`. Si es otra persona que comparte un nombre, teléfono o correo, elegí **Guardar como otro cliente**. Se crea una ficha con su propio número y saldo independiente. Al editar se mantiene **Guardar cambios**.
+
+**Últimos cambios** permite deshacer hasta cinco operaciones de la sesión. Para cada cliente empezá por la más reciente. Las fichas con ventas asociadas quedan protegidas, incluso si todas están saldadas. Podés editar sus datos de contacto sin alterar las ventas ni los pagos.
+
 ## Corregir un pago
 
 1. Abrí **Cuentas corrientes → Todos los clientes**. Si el cliente no tiene deudas, queda fuera del filtro **Con deuda**.

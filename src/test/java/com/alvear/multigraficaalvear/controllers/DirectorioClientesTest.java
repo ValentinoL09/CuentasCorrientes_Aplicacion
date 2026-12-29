@@ -1,5 +1,6 @@
 package com.alvear.multigraficaalvear.controllers;
 
+import com.alvear.multigraficaalvear.clientes.ServicioClientes;
 import com.alvear.multigraficaalvear.config.DatabaseInitializer;
 import com.alvear.multigraficaalvear.daos.ClienteDAO;
 import com.alvear.multigraficaalvear.models.*;
@@ -9,19 +10,19 @@ import java.sql.*;
 import java.time.LocalDate;
 import java.util.List;
 
-import static com.alvear.multigraficaalvear.controllers.DirectorioClientes.*;
+import static com.alvear.multigraficaalvear.clientes.ConsultaClientes.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DirectorioClientesTest {
     private Connection db;
     private ClienteDAO dao;
-    private DirectorioClientes directorio;
+    private ServicioClientes directorio;
 
     @BeforeEach void iniciar() throws SQLException {
         db = DriverManager.getConnection("jdbc:sqlite::memory:");
         DatabaseInitializer.initializeDatabase(db);
         dao = new ClienteDAO(db);
-        directorio = new DirectorioClientes(dao);
+        directorio = new ServicioClientes(dao);
     }
 
     @AfterEach void cerrar() throws SQLException { db.close(); }

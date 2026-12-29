@@ -1,9 +1,12 @@
 package com.alvear.multigraficaalvear.daos;
 
+import com.alvear.multigraficaalvear.clientes.ReglasCliente;
+import com.alvear.multigraficaalvear.clientes.RepositorioClientes;
 import com.alvear.multigraficaalvear.config.DatabaseConnection;
 import com.alvear.multigraficaalvear.config.Transaccion;
 import com.alvear.multigraficaalvear.models.Cliente;
 import com.alvear.multigraficaalvear.models.FichaCliente;
+import com.alvear.multigraficaalvear.models.Venta;
 
 import java.sql.*;
 import java.util.ArrayList;
@@ -12,7 +15,7 @@ import java.util.Objects;
 
 import static com.alvear.multigraficaalvear.models.FichaCliente.digitos;
 
-public class ClienteDAO {
+public class ClienteDAO implements RepositorioClientes {
     private final Connection connection;
 
     public ClienteDAO() {
@@ -29,6 +32,12 @@ public class ClienteDAO {
                 rs.getString("correo"));
     }
 
+    @Override
+    public List<Venta> ventas() throws SQLException {
+        return new VentaDAO(connection).obtenerTodas();
+    }
+
+    @Override
     public List<Cliente> listar() throws SQLException {
         List<Cliente> clientes = new ArrayList<>();
         try (var stmt = connection.prepareStatement("SELECT * FROM clientes ORDER BY nombre_empresa ASC");
@@ -74,6 +83,7 @@ public class ClienteDAO {
 
     /** La misma operación revierte un cambio intercambiando los dos estados.
      * Solo un alta nueva tiene id cero. Una restauración conserva su identificador. */
+    @Override
     public FichaCliente aplicar(FichaCliente antes, FichaCliente despues) throws SQLException {
         if (antes == null && despues == null || antes != null && despues != null && antes.id() != despues.id())
             throw new IllegalArgumentException("La ficha no corresponde al cliente.");
@@ -137,7 +147,7 @@ public class ClienteDAO {
 
     private boolean escribir(Cliente cliente, FichaCliente anterior, boolean alta) {
         try {
-            var ficha = FichaCliente.de(cliente).validar(anterior);
+            var ficha = ReglasCliente.validar(FichaCliente.de(cliente), anterior);
             var guardada = aplicar(anterior, alta ? ficha.conId(0) : ficha);
             cliente.setId(guardada.id());
             return true;

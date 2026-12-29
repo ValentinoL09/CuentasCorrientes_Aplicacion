@@ -3,6 +3,7 @@ package com.alvear.multigraficaalvear.controllers;
 import com.alvear.multigraficaalvear.daos.ClienteDAO;
 import com.alvear.multigraficaalvear.daos.PagoDAO;
 import com.alvear.multigraficaalvear.daos.VentaDAO;
+import com.alvear.multigraficaalvear.models.CuentaCliente;
 import com.alvear.multigraficaalvear.models.Pago;
 import com.alvear.multigraficaalvear.models.Venta;
 import com.alvear.multigraficaalvear.pagos.GestorBorradores;
@@ -23,7 +24,7 @@ import java.util.List;
 import java.util.Objects;
 
 import static com.alvear.multigraficaalvear.controllers.ComponentesInicio.dinero;
-import static com.alvear.multigraficaalvear.controllers.CuentaCliente.pendiente;
+import static com.alvear.multigraficaalvear.models.CuentaCliente.pendiente;
 
 public class CuentasCorrientesController {
     @FXML private ScrollPane vista;

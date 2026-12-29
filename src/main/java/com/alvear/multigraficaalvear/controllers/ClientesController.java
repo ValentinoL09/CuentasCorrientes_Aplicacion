@@ -1,7 +1,8 @@
 package com.alvear.multigraficaalvear.controllers;
 
+import com.alvear.multigraficaalvear.clientes.HistorialClientes.Cambio;
+import com.alvear.multigraficaalvear.clientes.ServicioClientes;
 import com.alvear.multigraficaalvear.daos.ClienteDAO;
-import com.alvear.multigraficaalvear.daos.VentaDAO;
 import com.alvear.multigraficaalvear.models.FichaCliente;
 import javafx.animation.PauseTransition;
 import javafx.css.PseudoClass;
@@ -15,11 +16,10 @@ import javafx.util.Duration;
 
 import java.sql.SQLException;
 import java.util.List;
-import java.util.Objects;
 import java.util.function.BiConsumer;
 
 import static com.alvear.multigraficaalvear.controllers.ComponentesInicio.dinero;
-import static com.alvear.multigraficaalvear.controllers.DirectorioClientes.*;
+import static com.alvear.multigraficaalvear.clientes.ConsultaClientes.*;
 import static com.alvear.multigraficaalvear.controllers.EstiloClientes.*;
 import static com.alvear.multigraficaalvear.controllers.EstiloVentas.*;
 
@@ -36,15 +36,21 @@ public class ClientesController {
     @FXML private StackPane avatar;
     @FXML private GridPane datos;
 
-    private final ClienteDAO clientes = new ClienteDAO();
-    private final VentaDAO ventas = new VentaDAO();
-    private final DirectorioClientes directorio = new DirectorioClientes(clientes);
+    private final ServicioClientes directorio;
     private final PauseTransition temporizador = new PauseTransition(Duration.seconds(3));
     private List<Entrada> lista = List.of();
     private Entrada seleccion;
     private Estado estado = Estado.TODOS;
     private BiConsumer<Integer, String> abrirCuenta;
     private boolean actualizando;
+
+    public ClientesController() {
+        this(new ServicioClientes(new ClienteDAO()));
+    }
+
+    ClientesController(ServicioClientes directorio) {
+        this.directorio = directorio;
+    }
 
     @FXML private void initialize() {
         btnNuevo.setGraphic(trazo("mas"));
@@ -111,20 +117,10 @@ public class ClientesController {
         btnHistorialClientes.setText("Últimos cambios" +
                 (directorio.cambios().isEmpty() ? "" : "  ·  " + directorio.cambios().size()));
         try {
-            lista = DirectorioClientes.agrupar(clientes.listar(), ventas.obtenerTodas());
-            if (revelar && preferido != null) {
-                // Un pago puede sacar al cliente del filtro de deudores mientras está abierta su cuenta.
-                if (estado != Estado.TODOS && lista.stream().anyMatch(e -> e.id() == preferido && e.estado() != estado)) {
-                    estado = Estado.TODOS;
-                }
-                if (visibles().stream().noneMatch(e -> e.id() == preferido)) {
-                    actualizando = true;
-                    try { txtBuscar.clear(); } finally { actualizando = false; }
-                }
-            }
+            lista = directorio.consultar();
             btnNuevo.setDisable(false);
             btnHistorialClientes.setDisable(false);
-            filtrar(preferido);
+            filtrar(preferido, revelar);
             return true;
         } catch (SQLException | RuntimeException e) {
             e.printStackTrace();
@@ -137,20 +133,20 @@ public class ClientesController {
         }
     }
 
-    private List<Entrada> visibles() {
-        return DirectorioClientes.filtrar(lista, txtBuscar.getText(), estado, orden.getValue());
-    }
+    private void filtrar(Integer preferido) { filtrar(preferido, false); }
 
-    private void filtrar(Integer preferido) {
-        var resultado = visibles();
-        var elegida = resultado.stream().filter(c -> Objects.equals(c.id(), preferido)).findFirst()
-                .orElse(resultado.isEmpty() ? null : resultado.get(0));
+    private void filtrar(Integer preferido, boolean revelar) {
+        var vista = seleccionar(lista, txtBuscar.getText(), estado, orden.getValue(), preferido, revelar);
+        var resultado = vista.visibles();
+        var elegida = vista.elegida();
+        estado = vista.estado();
         for (var filtro : Estado.values())
             marcar(filtrosEstado.getChildren().get(filtro.ordinal()), "activa", estado == filtro);
         cantidad.setText(resultado.size() + (resultado.size() == 1 ? " cliente" : " clientes"));
-        conDeuda.setText(resultado.stream().filter(e -> e.estado() == Estado.DEUDA).count() + " con deuda");
+        conDeuda.setText(vista.conDeuda() + " con deuda");
         actualizando = true;
         try {
+            if (!vista.busqueda().equals(txtBuscar.getText())) txtBuscar.setText(vista.busqueda());
             listaClientes.getSelectionModel().clearSelection();
             listaClientes.getItems().setAll(resultado);
             if (elegida != null) {
