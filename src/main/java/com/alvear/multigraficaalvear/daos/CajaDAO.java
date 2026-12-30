@@ -7,7 +7,7 @@ import com.alvear.multigraficaalvear.caja.PeriodoCaja;
 import com.alvear.multigraficaalvear.caja.RepositorioCaja;
 import com.alvear.multigraficaalvear.caja.ServicioCaja;
 import com.alvear.multigraficaalvear.caja.VentaConPagos;
-import com.alvear.multigraficaalvear.config.DatabaseConnection;
+import com.alvear.multigraficaalvear.config.FuenteConexion;
 import com.alvear.multigraficaalvear.utils.Importes;
 
 import java.sql.Connection;
@@ -19,14 +19,14 @@ import java.util.ArrayList;
 import java.util.function.Consumer;
 
 public class CajaDAO implements RepositorioCaja {
-    private final Connection connection;
+    private final FuenteConexion fuente;
 
-    public CajaDAO() {
-        this(DatabaseConnection.getInstance().getConnection());
+    public CajaDAO(FuenteConexion fuente) {
+        this.fuente = fuente;
     }
 
     CajaDAO(Connection connection) {
-        this.connection = connection;
+        this(() -> connection);
     }
 
     // Los accesos por fechas conservan el cálculo único que usa la pantalla.
@@ -59,6 +59,7 @@ public class CajaDAO implements RepositorioCaja {
 
     @Override
     public void leer(PeriodoCaja periodo, Consumer<VentaConPagos> destino) throws SQLException {
+        var connection = fuente.obtener();
         try (var stmt = connection.prepareStatement(CONSULTA)) {
             stmt.setString(1, periodo.inicio().toString());
             stmt.setString(2, periodo.fin().toString());

@@ -1,6 +1,5 @@
 package com.alvear.multigraficaalvear.controllers;
 
-import com.alvear.multigraficaalvear.daos.ServicioDAO;
 import com.alvear.multigraficaalvear.servicios.AjustePrecios;
 import com.alvear.multigraficaalvear.servicios.CalculadoraServicio;
 import com.alvear.multigraficaalvear.servicios.CatalogoServicios.Cambio;
@@ -44,7 +43,7 @@ public class ServiciosController implements Formulario {
     @FXML private Label nombreServicio, numeroServicio, precioFicha, uso, ultima, cotizar, estimado;
     @FXML private Label seleccionados, ejemplo, comparacion;
 
-    private final CatalogoServicios catalogo = new CatalogoServicios(new ServicioDAO());
+    private final CatalogoServicios catalogo;
     private final CalculadoraServicio calculo = new CalculadoraServicio();
     private final PauseTransition temporizador = new PauseTransition(Duration.seconds(3));
     private List<Entrada> lista = List.of();
@@ -61,6 +60,10 @@ public class ServiciosController implements Formulario {
 
     private static void marcar(Node n, String estado, boolean activo) {
         n.pseudoClassStateChanged(PseudoClass.getPseudoClass(estado), activo);
+    }
+
+    public ServiciosController(CatalogoServicios catalogo) {
+        this.catalogo = catalogo;
     }
 
     @FXML private void initialize() {

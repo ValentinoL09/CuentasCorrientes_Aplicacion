@@ -1,6 +1,6 @@
 package com.alvear.multigraficaalvear.daos;
 
-import com.alvear.multigraficaalvear.config.DatabaseConnection;
+import com.alvear.multigraficaalvear.config.FuenteConexion;
 import com.alvear.multigraficaalvear.config.Transaccion;
 import com.alvear.multigraficaalvear.models.CobroVenta;
 import com.alvear.multigraficaalvear.models.DetalleVenta;
@@ -22,14 +22,14 @@ import java.util.Map;
 import java.util.HashMap;
 
 public class VentaDAO {
-    private final Connection connection;
+    private final FuenteConexion fuente;
 
-    public VentaDAO() {
-        this(DatabaseConnection.getInstance().getConnection());
+    public VentaDAO(FuenteConexion fuente) {
+        this.fuente = fuente;
     }
 
     VentaDAO(Connection connection) {
-        this.connection = connection;
+        this(() -> connection);
     }
 
     public static double calcularTotal(List<DetalleVenta> detalles) {
@@ -38,17 +38,18 @@ public class VentaDAO {
 
     public void registrar(Venta venta, List<DetalleVenta> detalles) throws SQLException {
         ReglasVenta.validarRegistro(venta, detalles, LocalDate.now());
+        var connection = fuente.obtener();
         Transaccion.ejecutar(connection, () -> {
-            int id = insertar(venta);
+            int id = insertar(connection, venta);
             DetalleVentaDAO detalleDAO = new DetalleVentaDAO(connection);
             for (DetalleVenta detalle : detalles) detalleDAO.insertar(id, detalle);
             if (venta.getMontoRecibido() > 0) {
-                new PagoDAO(connection).insertarMovimiento(new Pago(id, venta.getMontoRecibido(), venta.getFecha()));
+                PagoDAO.insertarMovimiento(connection, new Pago(id, venta.getMontoRecibido(), venta.getFecha()));
             }
         });
     }
 
-    private int insertar(Venta venta) throws SQLException {
+    private int insertar(Connection connection, Venta venta) throws SQLException {
         String sql = """
                 INSERT INTO ventas (cliente_id, descripcion, monto_total, monto_recibido, fecha, detalle)
                 VALUES (?, ?, ?, ?, ?, ?)
@@ -70,6 +71,7 @@ public class VentaDAO {
 
     /** Saldos de todo el catálogo, sin limitar a los cuatro clientes del menú. */
     public Map<Integer, Long> saldosPorCliente() throws SQLException {
+        var connection = fuente.obtener();
         Map<Integer, Long> saldos = new HashMap<>();
         String sql = "SELECT cliente_id, monto_total, monto_recibido FROM ventas WHERE monto_total > COALESCE(monto_recibido,0)";
         try (PreparedStatement stmt = connection.prepareStatement(sql); ResultSet rs = stmt.executeQuery()) {
@@ -83,6 +85,7 @@ public class VentaDAO {
     }
 
     public ResumenInicio resumenInicio() throws SQLException {
+        var connection = fuente.obtener();
         String sql = """
                 SELECT v.id, v.cliente_id, v.fecha, v.monto_total, v.monto_recibido,
                        CASE WHEN repetidos.nombre IS NOT NULL THEN c.nombre_empresa || ' · #' || c.id
@@ -113,6 +116,7 @@ public class VentaDAO {
     }
 
     private List<Venta> consultar(Integer clienteId) throws SQLException {
+        var connection = fuente.obtener();
         List<Venta> ventas = new ArrayList<>();
         // No ocultar ventas antiguas si ya se eliminó al cliente.
         String sql = """

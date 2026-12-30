@@ -130,7 +130,7 @@ final class DialogoCliente {
         } catch (IllegalArgumentException ex) {
             error(aviso, d, ex.getMessage());
         } catch (SQLException ex) {
-            error(aviso, d, "No se pudo guardar. Revisá el acceso a la base de datos.");
+            error(aviso, d, "No se pudo confirmar el cambio. Revisá la lista antes de repetirlo.");
         }
         ajustarAltura(d);
         if (d.getDialogPane().getContent() instanceof ScrollPane scroll) scroll.setVvalue(scroll.getVmax());
@@ -177,7 +177,7 @@ final class DialogoCliente {
                 } catch (IllegalArgumentException ex) {
                     error(aviso, d, ex.getMessage());
                 } catch (SQLException ex) {
-                    error(aviso, d, "No se pudo deshacer el cambio. Revisá el acceso a la base.");
+                    error(aviso, d, "No se pudo confirmar el cambio. Revisá la lista antes de repetirlo.");
                 }
             });
             var fila = new HBox(12, datos, deshacer);

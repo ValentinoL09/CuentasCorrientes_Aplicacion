@@ -2,7 +2,6 @@ package com.alvear.multigraficaalvear.controllers;
 
 import com.alvear.multigraficaalvear.clientes.HistorialClientes.Cambio;
 import com.alvear.multigraficaalvear.clientes.ServicioClientes;
-import com.alvear.multigraficaalvear.daos.ClienteDAO;
 import com.alvear.multigraficaalvear.models.FichaCliente;
 import javafx.animation.PauseTransition;
 import javafx.css.PseudoClass;
@@ -44,11 +43,7 @@ public class ClientesController {
     private BiConsumer<Integer, String> abrirCuenta;
     private boolean actualizando;
 
-    public ClientesController() {
-        this(new ServicioClientes(new ClienteDAO()));
-    }
-
-    ClientesController(ServicioClientes directorio) {
+    public ClientesController(ServicioClientes directorio) {
         this.directorio = directorio;
     }
 

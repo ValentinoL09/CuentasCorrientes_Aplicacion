@@ -60,7 +60,7 @@ final class DialogoServicio {
         } catch (IllegalArgumentException ex) {
             error(aviso, d, ex.getMessage());
         } catch (SQLException ex) {
-            error(aviso, d, "No se guardó el cambio. Revisá el acceso a la base de datos.");
+            error(aviso, d, "No se pudo confirmar el cambio. Revisá la lista antes de repetirlo.");
         }
         ajustarAltura(d);
         return false;

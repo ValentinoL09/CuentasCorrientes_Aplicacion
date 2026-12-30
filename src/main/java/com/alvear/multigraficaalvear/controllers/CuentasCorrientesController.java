@@ -1,8 +1,7 @@
 package com.alvear.multigraficaalvear.controllers;
 
-import com.alvear.multigraficaalvear.daos.ClienteDAO;
-import com.alvear.multigraficaalvear.daos.PagoDAO;
-import com.alvear.multigraficaalvear.daos.VentaDAO;
+import com.alvear.multigraficaalvear.clientes.RepositorioClientes;
+import com.alvear.multigraficaalvear.pagos.RepositorioPagos;
 import com.alvear.multigraficaalvear.models.CuentaCliente;
 import com.alvear.multigraficaalvear.models.Pago;
 import com.alvear.multigraficaalvear.models.Venta;
@@ -44,9 +43,8 @@ public class CuentasCorrientesController {
     @FXML private ListView<Pago> listaPagos;
     @FXML private DatePicker dpFechaPago;
 
-    private final VentaDAO ventaDAO = new VentaDAO();
-    private final ClienteDAO clienteDAO = new ClienteDAO();
-    private final PagoDAO pagoDAO = new PagoDAO();
+    private final RepositorioClientes clientes;
+    private final RepositorioPagos movimientos;
     private ConsultaCuentas consulta = new ConsultaCuentas(List.of());
     private boolean soloDeuda = true, actualizando;
     private CuentaCliente cuenta;
@@ -54,7 +52,13 @@ public class CuentasCorrientesController {
 
     // Los borradores viven únicamente mientras esté abierta esta pantalla.
     private final GestorBorradores borradores = new GestorBorradores();
-    private final ServicioPagos servicioPagos = new ServicioPagos(pagoDAO, borradores);
+    private final ServicioPagos servicioPagos;
+
+    public CuentasCorrientesController(RepositorioClientes clientes, RepositorioPagos movimientos) {
+        this.clientes = clientes;
+        this.movimientos = movimientos;
+        this.servicioPagos = new ServicioPagos(movimientos, borradores);
+    }
 
     @FXML private void initialize() {
         EstiloCuentas.clientes(listaClientes);
@@ -135,7 +139,7 @@ public class CuentasCorrientesController {
 
     private boolean recargar(Venta anterior) {
         try {
-            consulta = new ConsultaCuentas(CuentaCliente.agrupar(clienteDAO.obtenerTodos(), ventaDAO.obtenerTodas()));
+            consulta = new ConsultaCuentas(CuentaCliente.agrupar(clientes.listar(), clientes.ventas()));
             long total = consulta.total();
             totalGeneral.setText(dinero(total));
             totalGeneral.setTooltip(new Tooltip("Todas las cuentas, sin filtros · " + dinero(total)));
@@ -226,7 +230,7 @@ public class CuentasCorrientesController {
         lblSinPagos.setText("Seleccioná una venta para ver sus pagos.");
         if (venta != null) {
             try {
-                var pagos = pagoDAO.obtenerPorVenta(venta.getId());
+                var pagos = movimientos.obtenerPorVenta(venta.getId());
                 Collections.reverse(pagos);
                 listaPagos.getItems().setAll(pagos);
                 listaPagos.scrollTo(0);
@@ -342,7 +346,8 @@ public class CuentasCorrientesController {
             return;
         } catch (SQLException e) {
             e.printStackTrace();
-            if (recargar(original)) mensaje("No se pudo confirmar el cambio. Verificá el historial antes de reintentar.", true);
+            recargar(original);
+            mensaje("No se pudo confirmar el cambio. Verificá el historial antes de reintentar.", true);
             return;
         }
         if (recargar(original)) {

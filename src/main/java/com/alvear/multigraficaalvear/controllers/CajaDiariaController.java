@@ -8,7 +8,6 @@ import com.alvear.multigraficaalvear.caja.FiltroMovimientos.Filtro;
 import com.alvear.multigraficaalvear.caja.PeriodoCaja;
 import com.alvear.multigraficaalvear.caja.PeriodoCaja.Opcion;
 import com.alvear.multigraficaalvear.caja.ServicioCaja;
-import com.alvear.multigraficaalvear.daos.CajaDAO;
 import com.alvear.multigraficaalvear.reportes.ReporteCajaPdf;
 import com.itextpdf.text.DocumentException;
 import javafx.css.PseudoClass;
@@ -41,7 +40,7 @@ public class CajaDiariaController {
     @FXML private TextField buscar;
 
     private static final PseudoClass ACTIVA = PseudoClass.getPseudoClass("activa");
-    private final ServicioCaja caja = new ServicioCaja(new CajaDAO());
+    private final ServicioCaja caja;
     private FiltroMovimientos indice = new FiltroMovimientos(List.of());
     private Filtro filtro = Filtro.TODOS;
     private PeriodoCaja periodo;
@@ -50,6 +49,10 @@ public class CajaDiariaController {
     private static Opcion seleccion = Opcion.HOY;
     private static PeriodoCaja ultimoPersonalizado;
     private static Path ultimaCarpetaPdf;
+
+    public CajaDiariaController(ServicioCaja caja) {
+        this.caja = caja;
+    }
 
     @FXML private void initialize() {
         EstiloCaja.tabla(movimientos, venta -> EstiloCaja.detalle(vista, venta, periodo.inicio(), periodo.fin()));

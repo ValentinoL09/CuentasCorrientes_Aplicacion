@@ -2,7 +2,7 @@ package com.alvear.multigraficaalvear.daos;
 
 import com.alvear.multigraficaalvear.clientes.ReglasCliente;
 import com.alvear.multigraficaalvear.clientes.RepositorioClientes;
-import com.alvear.multigraficaalvear.config.DatabaseConnection;
+import com.alvear.multigraficaalvear.config.FuenteConexion;
 import com.alvear.multigraficaalvear.config.Transaccion;
 import com.alvear.multigraficaalvear.models.Cliente;
 import com.alvear.multigraficaalvear.models.FichaCliente;
@@ -16,14 +16,14 @@ import java.util.Objects;
 import static com.alvear.multigraficaalvear.models.FichaCliente.digitos;
 
 public class ClienteDAO implements RepositorioClientes {
-    private final Connection connection;
+    private final FuenteConexion fuente;
 
-    public ClienteDAO() {
-        this(DatabaseConnection.getInstance().getConnection());
+    public ClienteDAO(FuenteConexion fuente) {
+        this.fuente = fuente;
     }
 
     public ClienteDAO(Connection connection) {
-        this.connection = connection;
+        this(() -> connection);
     }
 
     private static Cliente leer(ResultSet rs) throws SQLException {
@@ -34,11 +34,12 @@ public class ClienteDAO implements RepositorioClientes {
 
     @Override
     public List<Venta> ventas() throws SQLException {
-        return new VentaDAO(connection).obtenerTodas();
+        return new VentaDAO(fuente).obtenerTodas();
     }
 
     @Override
     public List<Cliente> listar() throws SQLException {
+        var connection = fuente.obtener();
         List<Cliente> clientes = new ArrayList<>();
         try (var stmt = connection.prepareStatement("SELECT * FROM clientes ORDER BY nombre_empresa ASC");
              var rs = stmt.executeQuery()) {
@@ -55,7 +56,7 @@ public class ClienteDAO implements RepositorioClientes {
         }
     }
 
-    private FichaCliente buscar(int id) throws SQLException {
+    private FichaCliente buscar(Connection connection, int id) throws SQLException {
         try (var stmt = connection.prepareStatement("SELECT * FROM clientes WHERE id=?")) {
             stmt.setInt(1, id);
             try (var rs = stmt.executeQuery()) {
@@ -64,7 +65,7 @@ public class ClienteDAO implements RepositorioClientes {
         }
     }
 
-    private void verificarCuit(FichaCliente ficha) throws SQLException {
+    private void verificarCuit(Connection connection, FichaCliente ficha) throws SQLException {
         String numero = digitos(ficha.cuit());
         if (numero.isEmpty()) return;
         // También se compara con los CUIT escritos sin guiones en las versiones anteriores.
@@ -89,8 +90,9 @@ public class ClienteDAO implements RepositorioClientes {
             throw new IllegalArgumentException("La ficha no corresponde al cliente.");
         int id = antes != null ? antes.id() : despues.id();
         int[] asignado = {id};
+        var connection = fuente.obtener();
         Transaccion.ejecutar(connection, () -> {
-            if ((antes != null || id != 0) && !Objects.equals(antes, buscar(id)))
+            if ((antes != null || id != 0) && !Objects.equals(antes, buscar(connection, id)))
                 throw new IllegalArgumentException("La ficha cambió. Volvé a abrir Clientes para revisar los datos.");
             if (despues == null) {
                 try (var stmt = connection.prepareStatement(
@@ -102,7 +104,7 @@ public class ClienteDAO implements RepositorioClientes {
                 }
                 return;
             }
-            if (antes == null || !Objects.equals(antes.cuit(), despues.cuit())) verificarCuit(despues);
+            if (antes == null || !Objects.equals(antes.cuit(), despues.cuit())) verificarCuit(connection, despues);
             String sql = antes == null
                     ? "INSERT INTO clientes(nombre_empresa,encargado,telefono,telefono_alternativo,cuit,correo,id) VALUES (?,?,?,?,?,?,?)"
                     : "UPDATE clientes SET nombre_empresa=?,encargado=?,telefono=?,telefono_alternativo=?,cuit=?,correo=? WHERE id=?";
@@ -138,7 +140,7 @@ public class ClienteDAO implements RepositorioClientes {
 
     public boolean actualizar(Cliente cliente) {
         try {
-            var anterior = buscar(cliente.getId());
+            var anterior = buscar(fuente.obtener(), cliente.getId());
             return anterior != null && escribir(cliente, anterior, false);
         } catch (SQLException e) {
             return false;
@@ -158,7 +160,7 @@ public class ClienteDAO implements RepositorioClientes {
 
     public boolean eliminar(int id) {
         try {
-            var anterior = buscar(id);
+            var anterior = buscar(fuente.obtener(), id);
             if (anterior == null) return false;
             aplicar(anterior, null);
             return true;

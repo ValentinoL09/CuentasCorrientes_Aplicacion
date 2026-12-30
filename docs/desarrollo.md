@@ -33,7 +33,7 @@ Para generar el JAR de Windows desde Linux o macOS, usá `./mvnw -Djavafx.platfo
 
 ## Abrir la aplicación
 
-**La ubicación de la base depende del directorio desde el que se ejecuta Java.** La aplicación crea `multigrafica.db` si falta. Si encuentra una base existente, puede actualizar columnas de clientes o agregar un índice. Mantené los datos del negocio fuera del entorno de desarrollo.
+**La ubicación de la base depende del directorio desde el que se ejecuta Java.** Al iniciar en desarrollo, la aplicación puede crear `multigrafica.db` si falta. Una instalación con canal de actualizaciones requiere una base existente. Si encuentra una base existente, puede actualizar columnas de clientes o agregar un índice. Mantené los datos del negocio fuera del entorno de desarrollo.
 
 Después de compilar, ejecutá este bloque en PowerShell desde la raíz del proyecto. Crea una carpeta de prueba nueva dentro del directorio temporal de Windows y vuelve al directorio original cuando cerrás la aplicación.
 
@@ -77,6 +77,17 @@ Abrí `target/site/jacoco/index.html` para consultar la cobertura por paquete y 
 | [CuentasCorrientesTest](../src/test/java/com/alvear/multigraficaalvear/daos/CuentasCorrientesTest.java) | Corregir un pago, conservar las demás cuotas y revertir la operación si falla la auditoría. |
 | [CajaDiariaTest](../src/test/java/com/alvear/multigraficaalvear/daos/CajaDiariaTest.java) | Separar los cobros del período de las ventas de días anteriores. |
 | [GestorRespaldosTest](../src/test/java/com/alvear/multigraficaalvear/respaldos/GestorRespaldosTest.java) | Comprobar los datos de una copia antes de recuperar. |
+| [DatabaseConnectionTest](../src/test/java/com/alvear/multigraficaalvear/config/DatabaseConnectionTest.java) | Reabrir la base entre operaciones y detenerse si falta el archivo o una tabla. |
+| [TransaccionTest](../src/test/java/com/alvear/multigraficaalvear/config/TransaccionTest.java) | Simular la pérdida de respuesta después del commit de una venta y de un pago. |
+| [AccesoDatosTest](../src/test/java/com/alvear/multigraficaalvear/daos/AccesoDatosTest.java) | Contrastar ventas, abonos y correcciones con los saldos y la caja después de reconectar. |
+
+### Conexión y transacciones
+
+[MainApp](../src/main/java/com/alvear/multigraficaalvear/MainApp.java) abre una sesión para las operaciones secuenciales del hilo de JavaFX y la cierra al salir. [FabricaControladores](../src/main/java/com/alvear/multigraficaalvear/FabricaControladores.java) inyecta las dependencias de las vistas, incluidas las que el menú carga después del inicio. El menú conserva los formularios y sus borradores. Las tareas de respaldo y actualización mantienen sus propias conexiones.
+
+Cada repositorio solicita la conexión al comenzar una operación. Si está cerrada, [DatabaseConnection](../src/main/java/com/alvear/multigraficaalvear/config/DatabaseConnection.java) vuelve a abrir el archivo existente con claves foráneas activas y comprueba las tablas principales sin ejecutar migraciones. Cuando el sistema de archivos proporciona un identificador, también comprueba que siga siendo el mismo archivo. Evitá mover o reemplazar la base con la aplicación abierta.
+
+[Transaccion](../src/main/java/com/alvear/multigraficaalvear/config/Transaccion.java) mantiene en una sola conexión la venta, los artículos y el anticipo. Lo mismo se aplica al pago y su saldo. Si falla un paso, intenta revertir el conjunto. Si se pierde la confirmación o falla la reversión, descarta la conexión y comunica la incertidumbre. El programa nunca repite la escritura por su cuenta. Antes de volver a intentarlo, consultá el historial y el saldo. Si la confirmación llegó y solo falló la limpieza de la conexión, el cambio queda confirmado.
 
 ### Gestión de clientes
 

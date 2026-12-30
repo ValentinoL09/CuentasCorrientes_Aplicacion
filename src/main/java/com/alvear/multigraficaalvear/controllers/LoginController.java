@@ -1,5 +1,6 @@
 package com.alvear.multigraficaalvear.controllers;
 
+import javafx.util.Callback;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -12,6 +13,12 @@ import java.io.IOException;
 
 public class LoginController {
 
+    private final Callback<Class<?>, Object> fabrica;
+
+    public LoginController(Callback<Class<?>, Object> fabrica) {
+        this.fabrica = fabrica;
+    }
+
     @FXML
     private ImageView imgLogo;
     @FXML
@@ -21,6 +28,7 @@ public class LoginController {
     private void iniciarSesion() {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/alvear/multigraficaalvear/views/MainDashboardView.fxml"));
+            loader.setControllerFactory(fabrica);
             Parent root = loader.load();
             Stage stage = new Stage();
             stage.setTitle("Multigrafica Alvear - Dashboard");

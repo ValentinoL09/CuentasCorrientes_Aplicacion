@@ -1,6 +1,7 @@
 package com.alvear.multigraficaalvear.controllers;
 
-import com.alvear.multigraficaalvear.daos.TipoVentaDAO;
+import com.alvear.multigraficaalvear.ventas.TiposVenta;
+import java.sql.SQLException;
 import com.alvear.multigraficaalvear.models.TipoVenta;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -33,11 +34,11 @@ public class TiposVentaController implements Initializable {
     @FXML
     private TableColumn<TipoVenta, String> colNombre;
 
-    private final TipoVentaDAO tipoVentaDAO;
+    private final TiposVenta tipos;
     private ObservableList<TipoVenta> listaTiposVenta;
 
-    public TiposVentaController() {
-        this.tipoVentaDAO = new TipoVentaDAO();
+    public TiposVentaController(TiposVenta tipos) {
+        this.tipos = tipos;
     }
 
     @Override
@@ -45,7 +46,7 @@ public class TiposVentaController implements Initializable {
         colId.setCellValueFactory(new PropertyValueFactory<>("id"));
         colNombre.setCellValueFactory(new PropertyValueFactory<>("nombre"));
 
-        cargarTabla();
+        if (!cargarTabla()) mostrarAlerta("No se pudieron consultar los tipos de venta.");
 
         tblTiposVenta.getSelectionModel().selectedItemProperty().addListener((obs, oldSelection, newSelection) -> {
             if (newSelection != null) {
@@ -54,9 +55,30 @@ public class TiposVentaController implements Initializable {
         });
     }
 
-    private void cargarTabla() {
-        listaTiposVenta = FXCollections.observableArrayList(tipoVentaDAO.obtenerTodos());
-        tblTiposVenta.setItems(listaTiposVenta);
+    private boolean cargarTabla() {
+        try {
+            listaTiposVenta = FXCollections.observableArrayList(tipos.obtenerTodos());
+            tblTiposVenta.setItems(listaTiposVenta);
+            return true;
+        } catch (SQLException fallo) {
+            tblTiposVenta.getItems().clear();
+            return false;
+        }
+    }
+
+    @FunctionalInterface
+    private interface Cambio {
+        void ejecutar() throws SQLException;
+    }
+
+    private void aplicar(Cambio cambio, String mensaje) {
+        try {
+            cambio.ejecutar();
+            limpiarCampos();
+            mostrarAlerta(cargarTabla() ? mensaje : "Cambio guardado. Volvé a abrir la lista para actualizarla.");
+        } catch (SQLException fallo) {
+            mostrarAlerta("No se pudo confirmar el cambio. Revisá la lista antes de reintentar.");
+        }
     }
 
     @FXML
@@ -64,22 +86,18 @@ public class TiposVentaController implements Initializable {
         TipoVenta tipoVenta = new TipoVenta();
         tipoVenta.setNombre(txtNombre.getText());
 
-        tipoVentaDAO.insertar(tipoVenta);
-        limpiarCampos();
-        cargarTabla();
-        mostrarAlerta("Tipo de venta guardado correctamente.");
+        aplicar(() -> tipos.insertar(tipoVenta), "Tipo de venta guardado correctamente.");
     }
 
     @FXML
     private void modificarTipoVenta() {
         TipoVenta tipoSeleccionado = tblTiposVenta.getSelectionModel().getSelectedItem();
         if (tipoSeleccionado != null) {
-            tipoSeleccionado.setNombre(txtNombre.getText());
+            var editado = new TipoVenta();
+            editado.setId(tipoSeleccionado.getId());
+            editado.setNombre(txtNombre.getText());
 
-            tipoVentaDAO.actualizar(tipoSeleccionado);
-            limpiarCampos();
-            cargarTabla();
-            mostrarAlerta("Tipo de venta modificado correctamente.");
+            aplicar(() -> tipos.actualizar(editado), "Tipo de venta modificado correctamente.");
         } else {
             mostrarAlerta("Por favor, seleccione un tipo de venta de la tabla.");
         }
@@ -89,10 +107,7 @@ public class TiposVentaController implements Initializable {
     private void eliminarTipoVenta() {
         TipoVenta tipoSeleccionado = tblTiposVenta.getSelectionModel().getSelectedItem();
         if (tipoSeleccionado != null) {
-            tipoVentaDAO.eliminar(tipoSeleccionado.getId());
-            limpiarCampos();
-            cargarTabla();
-            mostrarAlerta("Tipo de venta eliminado correctamente.");
+            aplicar(() -> tipos.eliminar(tipoSeleccionado.getId()), "Tipo de venta eliminado correctamente.");
         } else {
             mostrarAlerta("Por favor, seleccione un tipo de venta de la tabla.");
         }
