@@ -28,6 +28,22 @@ Si aparecen varias coincidencias, desplazate por la lista. **Ver ficha** abre lo
 
 **Últimos cambios** permite deshacer hasta cinco operaciones de la sesión. Para cada cliente empezá por la más reciente. Las fichas con ventas asociadas quedan protegidas, incluso si todas están saldadas. Podés editar sus datos de contacto sin alterar las ventas ni los pagos.
 
+## Actualizar los precios de servicios
+
+En el catálogo y en **Actualizar precios** podés buscar por número sin escribir el numeral. Por ejemplo, `12`, `012` y `#012` buscan exactamente el servicio 12 dentro de la categoría elegida. Para buscar un nombre o una categoría que contenga cifras, combiná texto y número, como `Vinilo 12`.
+
+En **Servicios**, podés estimar el importe de varias unidades sin registrar una venta. Al pasar a otra ficha, la calculadora vuelve a una unidad. Si entrás en **Actualizar precios** y volvés a la misma ficha, conserva la cantidad.
+
+1. En **Actualizar precios** marcá los servicios que querés ajustar. El filtro cambia lo que ves y mantiene lo que ya marcaste. Los servicios **A cotizar** quedan fuera del ajuste.
+2. Elegí **Aumentar** o **Reducir** e ingresá el porcentaje. Usá coma para los decimales. **Revisar cambios** muestra solo los precios que cambiarán después del redondeo.
+3. Comprobá el número, la categoría y los dos importes. Si hay un solo cambio, podés confirmarlo o volver. Si hay varios, podés desmarcar filas. **Fuera del filtro** indica que el servicio estaba oculto en el catálogo cuando abriste la revisión.
+4. **Solo visibles** quita los marcados que quedaron fuera del filtro. **Incluir todos** vuelve a marcar todos los servicios de esta revisión. Si desmarcás el último, se deshabilita **Aplicar**. **Volver** conserva la selección corregida sin guardar precios.
+5. Confirmá la cantidad indicada en **Aplicar**. Los precios nuevos se usan como sugerencia en las próximas ventas. Las ventas anteriores conservan sus importes.
+
+Por ejemplo, si marcaste dos servicios llamados Impresión por $12.500, filtraste por Vinilos y elegiste un aumento del 10 %, **Solo visibles** deja el de Vinilos en $13.750 y el de Lonas en $12.500 al confirmar.
+
+En **Últimos cambios → Ver detalle** podés revisar cada servicio y sus importes. **Deshacer** muestra lo que se va a restaurar antes de confirmar. Se revierte todo el ajuste en una operación, incluidos únicamente los servicios que cambiaste. El historial conserva las últimas cinco operaciones de la sesión. Si volviste a editar un servicio, deshacé primero su cambio más reciente.
+
 ## Corregir un pago
 
 1. Abrí **Cuentas corrientes → Todos los clientes**. Si el cliente no tiene deudas, queda fuera del filtro **Con deuda**.

@@ -1,14 +1,16 @@
-package com.alvear.multigraficaalvear.controllers;
+package com.alvear.multigraficaalvear.servicios;
 
 import com.alvear.multigraficaalvear.config.DatabaseInitializer;
 import com.alvear.multigraficaalvear.daos.ServicioDAO;
-import com.alvear.multigraficaalvear.daos.ServicioDAO.Entrada;
+import com.alvear.multigraficaalvear.servicios.CatalogoServicios.Cambio;
+import com.alvear.multigraficaalvear.servicios.RepositorioServicios.Entrada;
 import com.alvear.multigraficaalvear.models.FichaServicio;
 import org.junit.jupiter.api.*;
 import java.sql.*;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
-import static com.alvear.multigraficaalvear.controllers.CatalogoServicios.*;
+import static com.alvear.multigraficaalvear.servicios.ConsultaServicios.*;
+import static com.alvear.multigraficaalvear.servicios.AjustePrecios.*;
 
 class CatalogoServiciosTest {
     private Connection db;
@@ -189,5 +191,66 @@ class CatalogoServiciosTest {
         assertThrows(IllegalArgumentException.class, () -> catalogo.aplicar(propuesta));
         assertEquals("calco", ficha(2).icono());
         assertEquals(4650000, ficha(1).centavos());
+    }
+
+    @Test void noGuardaUnaEdicionSinCambios() throws Exception {
+        assertNull(catalogo.editar(ficha(1), ficha(1)));
+        assertTrue(catalogo.historial().isEmpty());
+    }
+
+    @Test void aumentoCeroNoPermiteAplicar() {
+        assertThrows(IllegalArgumentException.class, () -> porcentaje("0,00", false));
+    }
+
+    @Test void ajustarSoloElVisibleConservaLaVentaYElPrecioDelHomonimo() throws Exception {
+        sql("UPDATE servicios SET nombre='Impresión', precio_sugerido=12500 WHERE id IN (1,2)");
+        sql("INSERT INTO ventas(id,fecha,monto_total,monto_recibido) VALUES(1,'2026-12-27',10000,0)");
+        sql("INSERT INTO detalle_ventas(venta_id,servicio_id,cantidad,precio_unitario) VALUES(1,1,1,10000)");
+        var antes = catalogo.listar();
+        var revision = new RevisionPrecios(lote("10"), filtrar(antes, "#001", null, Orden.USO));
+        revision.soloVisibles();
+        var confirmado = catalogo.aplicar(revision.confirmar());
+        assertEquals(1375000, ficha(1).centavos());
+        assertEquals(1250000, ficha(2).centavos());
+        assertEquals(1, confirmado.ediciones().size());
+        try (var st = db.createStatement();
+             var venta = st.executeQuery("SELECT nombre_servicio, precio_unitario FROM detalle_ventas WHERE venta_id=1")) {
+            assertTrue(venta.next());
+            assertEquals("Impresión", venta.getString(1));
+            assertEquals(10000, venta.getDouble(2));
+        }
+        catalogo.deshacer(confirmado);
+        assertEquals(antes, catalogo.listar());
+    }
+
+    @Test void cambiosExternosEnUnaFilaExcluidaSeConservanInclusoAlDeshacer() throws Exception {
+        var revision = new RevisionPrecios(lote("10"), catalogo.listar());
+        revision.incluir(2, false);
+        sql("UPDATE servicios SET precio_sugerido=777 WHERE id=2");
+        var cambio = catalogo.aplicar(revision.confirmar());
+        assertEquals(77700, ficha(2).centavos());
+        catalogo.deshacer(cambio);
+        assertEquals(77700, ficha(2).centavos());
+        assertEquals(4650000, ficha(1).centavos());
+    }
+
+    @Test void puedeDeshacerUnLoteParcialAunqueHayaEditadoLaFilaExcluida() throws Exception {
+        var r = new RevisionPrecios(lote("10"), catalogo.listar());
+        r.incluir(1, false);
+        var aplicado = catalogo.aplicar(r.confirmar());
+        catalogo.editar(ficha(1), ficha(1).conPrecio(700000));
+        assertTrue(catalogo.reversible(aplicado));
+        catalogo.deshacer(aplicado);
+        assertEquals(700000, ficha(1).centavos());
+        assertEquals(345050, ficha(2).centavos());
+    }
+
+    @Test void siCambiaUnPrecioIncluidoSeRechazaTodoSinAgregarHistorial() throws Exception {
+        var r = new RevisionPrecios(lote("10"), catalogo.listar());
+        sql("UPDATE servicios SET precio_sugerido=42 WHERE id=2");
+        assertThrows(IllegalArgumentException.class, () -> catalogo.aplicar(r.confirmar()));
+        assertEquals(4650000, ficha(1).centavos());
+        assertEquals(4200, ficha(2).centavos());
+        assertTrue(catalogo.historial().isEmpty());
     }
 }

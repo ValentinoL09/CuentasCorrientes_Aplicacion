@@ -1,12 +1,17 @@
 package com.alvear.multigraficaalvear.controllers;
 
 import com.alvear.multigraficaalvear.daos.ServicioDAO;
-import com.alvear.multigraficaalvear.daos.ServicioDAO.Entrada;
-import com.alvear.multigraficaalvear.models.FichaServicio;
+import com.alvear.multigraficaalvear.servicios.AjustePrecios;
+import com.alvear.multigraficaalvear.servicios.CalculadoraServicio;
+import com.alvear.multigraficaalvear.servicios.CatalogoServicios.Cambio;
+import com.alvear.multigraficaalvear.servicios.CatalogoServicios;
+import com.alvear.multigraficaalvear.servicios.ConsultaServicios;
+import com.alvear.multigraficaalvear.servicios.RepositorioServicios.Entrada;
+import com.alvear.multigraficaalvear.servicios.RevisionPrecios;
+import com.alvear.multigraficaalvear.servicios.SeleccionServicios;
 import javafx.animation.PauseTransition;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
-import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
@@ -16,7 +21,8 @@ import javafx.util.Duration;
 import java.sql.SQLException;
 import java.util.*;
 
-import static com.alvear.multigraficaalvear.controllers.CatalogoServicios.*;
+import static com.alvear.multigraficaalvear.servicios.ConsultaServicios.Orden;
+import static com.alvear.multigraficaalvear.servicios.ConsultaServicios.categorias;
 import static com.alvear.multigraficaalvear.controllers.ComponentesInicio.dinero;
 import static com.alvear.multigraficaalvear.controllers.EstiloServicios.*;
 import static com.alvear.multigraficaalvear.controllers.EstiloVentas.*;
@@ -38,13 +44,13 @@ public class ServiciosController implements Formulario {
     @FXML private Label nombreServicio, numeroServicio, precioFicha, uso, ultima, cotizar, estimado;
     @FXML private Label seleccionados, ejemplo, comparacion;
 
-    private final ServicioDAO dao = new ServicioDAO();
-    private final CatalogoServicios catalogo = new CatalogoServicios(dao);
+    private final CatalogoServicios catalogo = new CatalogoServicios(new ServicioDAO());
+    private final CalculadoraServicio calculo = new CalculadoraServicio();
     private final PauseTransition temporizador = new PauseTransition(Duration.seconds(3));
     private List<Entrada> lista = List.of();
     private Entrada actual;
     private boolean cargando, lote, descuento;
-    private final Map<Integer,FichaServicio> elegidos = new LinkedHashMap<>();
+    private final SeleccionServicios elegidos = new SeleccionServicios();
     private final Map<Integer,Long> nuevos = new HashMap<>();
     private Cambio propuesta;
 
@@ -69,7 +75,7 @@ public class ServiciosController implements Formulario {
         reducir.setGraphic(trazo("menos"));
         btnRevisar.setGraphic(EstiloClientes.icono("flecha"));
         buscador.getChildren().add(0, trazo("buscar"));
-        txtBuscar.setTooltip(new Tooltip("Nombre, categoría o número de servicio con #"));
+        txtBuscar.setTooltip(new Tooltip("Buscá por nombre, categoría o número de servicio. Por ejemplo, 12 o #012."));
         mostrar(btnLimpiar, false);
         txtBuscar.textProperty().addListener((o,a,b) -> { mostrar(btnLimpiar, !b.isEmpty()); filtrar(); });
         txtBuscar.focusedProperty().addListener((o,a,b) -> marcar(buscador, "activo", b));
@@ -107,7 +113,7 @@ public class ServiciosController implements Formulario {
         marcarTodos.setTooltip(new Tooltip("Marcar o desmarcar todos los resultados con precio"));
         vista.widthProperty().addListener((o,a,b) -> {
             marcar(vista, "estrecha", b.doubleValue() < 1150);
-            txtBuscar.setPromptText(b.doubleValue() < 1150 ? "Buscar servicio" : "Buscar servicio o categoría");
+            txtBuscar.setPromptText(b.doubleValue() < 1150 ? "Nombre o número" : "Nombre, categoría o número");
             anchos();
         });
         vista.heightProperty().addListener((o,a,b) -> marcar(vista,"compacta",b.doubleValue()<669));
@@ -122,13 +128,13 @@ public class ServiciosController implements Formulario {
     private String filtro() { return categoria.getSelectionModel().getSelectedIndex() > 0 ? categoria.getValue() : null; }
 
     private List<Entrada> visibles() {
-        return CatalogoServicios.filtrar(lista, txtBuscar.getText(), filtro(), orden.getValue());
+        return ConsultaServicios.filtrar(lista, txtBuscar.getText(), filtro(), orden.getValue());
     }
 
     private boolean recargar(Integer preferido, boolean revelar) {
         cargando = true;
         try {
-            lista = dao.catalogo();
+            lista = catalogo.listar();
             String anterior = filtro();
             categoria.getItems().setAll("Todas las categorías");
             categoria.getItems().addAll(categorias(lista));
@@ -139,10 +145,7 @@ public class ServiciosController implements Formulario {
                     todas();
                 if (visibles().stream().noneMatch(x -> x.id() == preferido)) txtBuscar.clear();
             }
-            var disponibles = new HashMap<Integer,FichaServicio>();
-            for (var s : lista) if (!s.ficha().cotizar()) disponibles.put(s.id(),s.ficha());
-            elegidos.keySet().retainAll(disponibles.keySet());
-            elegidos.replaceAll((id, f) -> disponibles.get(id));
+            elegidos.sincronizar(lista);
             int total = catalogo.historial().size();
             btnHistorial.setText("Últimos cambios" + (total == 0 ? "" : "  ·  " + total));
             btnHistorial.setDisable(false);
@@ -153,7 +156,7 @@ public class ServiciosController implements Formulario {
         } catch (SQLException | RuntimeException ex) {
             ex.printStackTrace();
             lista = List.of();
-            elegidos.clear();
+            elegidos.vaciar();
             btnNuevo.setDisable(true);
             btnHistorial.setDisable(true);
             btnPrecios.setDisable(!lote);
@@ -186,7 +189,6 @@ public class ServiciosController implements Formulario {
     }
 
     private void presentar(Entrada e) {
-        boolean cambio = !Objects.equals(numero(), e == null ? null : e.id());
         actual = e;
         mostrar(ficha, !lote && e != null);
         mostrar(vacio, !lote && e == null);
@@ -207,7 +209,7 @@ public class ServiciosController implements Formulario {
         if (fecha != null) ultima.setText("Última el " + EstiloCuentas.FECHA.format(fecha));
         mostrar(cotizar, f.cotizar());
         mostrar(calculadora, !f.cotizar());
-        if (cambio) unidades.setText("1");
+        if (calculo.mostrar(f)) unidades.setText("1");
         calcular();
         recientes.getChildren().clear();
         if (e.recientes().isEmpty()) recientes.getChildren().add(texto("Todavía no hay ventas de este servicio.", "secundario"));
@@ -220,8 +222,8 @@ public class ServiciosController implements Formulario {
         int n = cantidadActual();
         btnMenos.setDisable(n<=1);
         btnMas.setDisable(n>=999999);
-        long precio = actual.ficha().centavos();
-        String total = n == 0 ? "—" : precio > 999_999_999_999_999L / n ? "Fuera de rango" : dinero(precio*n);
+        var valor = calculo.estimar(n);
+        String total = n == 0 ? "—" : valor.isPresent() ? dinero(valor.getAsLong()) : "Fuera de rango";
         estimado.setText(total);
         estimado.setTooltip(new Tooltip(total));
     }
@@ -256,7 +258,7 @@ public class ServiciosController implements Formulario {
     @FXML private void nuevo() { procesar(dialogo().editar(null),false); }
     @FXML private void editar() { if (actual != null) procesar(dialogo().editar(actual),false); }
     @FXML private void historial() { procesar(dialogo().historial(),true); }
-@Override public boolean hayCambios() { return lote && !elegidos.isEmpty(); }
+    @Override public boolean hayCambios() { return lote && !elegidos.vacia(); }
 
     private void anchos() {
         double ancho = lote ? (vista.getWidth() < 1100 ? 64 : 69) : (vista.getWidth() < 1100 ? 38 : 36);
@@ -281,7 +283,7 @@ public class ServiciosController implements Formulario {
         btnPrecios.setText(lote ? "Volver al catálogo" : "Actualizar precios");
         btnPrecios.setGraphic(lote ? EstiloClientes.icono("flecha") : signo(true));
         if (lote) btnPrecios.getGraphic().setRotate(180);
-        elegidos.clear();
+        elegidos.vaciar();
         descuento = false;
         porcentaje.setText("10");
         filtrar();
@@ -289,23 +291,19 @@ public class ServiciosController implements Formulario {
     }
 
     private void elegir(Entrada s) {
-        if (s == null || s.ficha().cotizar()) return;
-        if (elegidos.remove(s.id()) == null) elegidos.put(s.id(), s.ficha());
+        if (s == null) return;
+        elegidos.alternar(s);
         anticiparLote();
     }
 
     @FXML private void todos() {
-        var filas = listaServicios.getItems().stream().filter(e -> !e.ficha().cotizar()).toList();
-        boolean quitar = filas.stream().allMatch(e -> elegidos.containsKey(e.id()));
-        for (var e : filas) {
-            if (quitar) elegidos.remove(e.id()); else elegidos.put(e.id(), e.ficha());
-        }
+        elegidos.alternarVisibles(listaServicios.getItems());
         anticiparLote();
     }
 
     @FXML private void reducir() { descuento = true; anticiparLote(); }
     @FXML private void aumentar() { descuento = false; anticiparLote(); }
-    @FXML private void vaciar() { elegidos.clear(); anticiparLote(); }
+    @FXML private void vaciar() { elegidos.vaciar(); anticiparLote(); }
 
     private void anticiparLote() {
         if (!lote) return;
@@ -313,26 +311,26 @@ public class ServiciosController implements Formulario {
         marcar(reducir, "activa", descuento);
         var filas = listaServicios.getItems();
         long disponibles = filas.stream().filter(s -> !s.ficha().cotizar()).count();
-        long visibles = filas.stream().filter(s -> elegidos.containsKey(s.id())).count();
+        int visibles = elegidos.visibles(filas);
         marcarTodos.setDisable(disponibles == 0);
         marcarTodos.setIndeterminate(visibles > 0 && visibles < disponibles);
         marcarTodos.setSelected(disponibles > 0 && disponibles == visibles);
-        int total = elegidos.size();
+        int total = elegidos.cantidad();
         long ocultos = total - visibles;
         String etiqueta = total == 1 ? "1 servicio seleccionado" : total + " servicios seleccionados";
         seleccionados.setText(ocultos == 0 ? etiqueta : total + " en total · " + ocultos + " fuera del filtro");
         btnVaciar.setDisable(total == 0);
         propuesta = null;
         nuevos.clear();
+        String atajo = "";
         try {
-            var tasa = porcentaje(porcentaje.getText(), descuento);
-            for (Node n : tasas.getChildren()) if (n instanceof Button b)
-                marcar(b, "activa", b.getId().equals("tasa" + tasa.abs().stripTrailingZeros().toPlainString()));
+            var tasa = AjustePrecios.porcentaje(porcentaje.getText(), descuento);
+            atajo = "tasa" + tasa.abs().stripTrailingZeros().toPlainString();
             if (total == 0) {
                 ejemplo.setText("Elegí los servicios");
                 comparacion.setText("Marcá los precios que querés ajustar.");
             } else {
-                propuesta = anticipar(elegidos.values(), tasa);
+                propuesta = elegidos.anticipar(tasa);
                 for (var c : propuesta.ediciones()) nuevos.put(c.id(), c.despues().centavos());
                 var primero = propuesta.ediciones().get(0);
                 ejemplo.setText(primero.antes().nombre());
@@ -342,14 +340,22 @@ public class ServiciosController implements Formulario {
             ejemplo.setText("Revisá el ajuste");
             comparacion.setText(ex.getMessage());
         }
+        for (Node nodo : tasas.getChildren()) {
+            if (nodo instanceof Button boton) marcar(boton, "activa", atajo.equals(boton.getId()));
+        }
         btnRevisar.setDisable(propuesta == null);
         listaServicios.refresh();
     }
 
     @FXML private void revisar() {
         if (propuesta == null) return;
-        Cambio guardado = dialogo().revisar(propuesta);
-        if (guardado == null) return;
+        var revision = new RevisionPrecios(propuesta, listaServicios.getItems());
+        Cambio guardado = dialogo().revisar(revision);
+        if (guardado == null) {
+            elegidos.actualizar(revision);
+            anticiparLote();
+            return;
+        }
         alternar(false);
         int n = guardado.ediciones().size();
         if (recargar(guardado.primero(), true)) mensaje(n == 1 ? "Precio actualizado." : n + " precios actualizados.",false);
@@ -381,9 +387,9 @@ public class ServiciosController implements Formulario {
             if (lote) {
                 var marca = new CheckBox();
                 marca.setId("elegir-" + s.id());
-                marca.setAccessibleText("Seleccionar " + f.nombre());
+                marca.setAccessibleText("Seleccionar " + nombre + " · " + f.grupo());
                 marca.setDisable(f.cotizar());
-                marca.setSelected(elegidos.containsKey(s.id()));
+                marca.setSelected(elegidos.contiene(s.id()));
                 marca.setOnAction(e -> elegir(s));
                 marcar(this,"marcada",marca.isSelected());
                 var edicion = botonIcono("Editar " + f.nombre(),"editar");

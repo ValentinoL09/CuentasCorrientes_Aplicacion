@@ -86,6 +86,16 @@ Abrí `target/site/jacoco/index.html` para consultar la cobertura por paquete y 
 
 Para probar el flujo usá dos fichas llamadas Taller Sur con distintos encargados. Filtrá por el número de una de ellas y abrí **Nuevo cliente**. Escribí el mismo nombre con dos espacios. Comprobá que aparezcan las dos fichas, que puedas consultarlas sin perder el formulario y que un CUIT repetido impida guardar. [ProteccionClientesTest](../src/test/java/com/alvear/multigraficaalvear/controllers/ProteccionClientesTest.java) verifica el aislamiento de saldos y la reversión de cambios con SQLite en memoria.
 
+### Gestión de servicios
+
+[ConsultaServicios](../src/main/java/com/alvear/multigraficaalvear/servicios/ConsultaServicios.java) aplica los filtros y el orden. [SeleccionServicios](../src/main/java/com/alvear/multigraficaalvear/servicios/SeleccionServicios.java) conserva las marcas por número de servicio al cambiar de filtro. [CalculadoraServicio](../src/main/java/com/alvear/multigraficaalvear/servicios/CalculadoraServicio.java) toma como referencia la última ficha mostrada en el catálogo.
+
+[AjustePrecios](../src/main/java/com/alvear/multigraficaalvear/servicios/AjustePrecios.java) calcula en centavos y redondea una vez por precio. [RevisionPrecios](../src/main/java/com/alvear/multigraficaalvear/servicios/RevisionPrecios.java) recibe los cambios efectivos y una copia de los identificadores visibles. Las casillas se muestran si la propuesta original contiene varios cambios, incluso si se deja uno solo marcado.
+
+[CatalogoServicios](../src/main/java/com/alvear/multigraficaalvear/servicios/CatalogoServicios.java) registra en memoria los cambios confirmados por [RepositorioServicios](../src/main/java/com/alvear/multigraficaalvear/servicios/RepositorioServicios.java). [ServicioDAO](../src/main/java/com/alvear/multigraficaalvear/daos/ServicioDAO.java) verifica los datos anteriores de cada fila incluida dentro de la transacción, tanto al guardar como al deshacer. Si falla una fila se revierte el conjunto y se conserva el historial.
+
+[RevisionPreciosTest](../src/test/java/com/alvear/multigraficaalvear/servicios/RevisionPreciosTest.java) prueba homónimos, filtros y selecciones parciales. [CatalogoServiciosTest](../src/test/java/com/alvear/multigraficaalvear/servicios/CatalogoServiciosTest.java) verifica los cambios con SQLite en memoria. Para revisar JavaFX, seguí el [ejemplo de dos impresiones](uso.md#actualizar-los-precios-de-servicios). Probá también dejar vacío el porcentaje después de elegir 15 %. Debe desaparecer el resaltado y quedar deshabilitada la revisión.
+
 ### Cómo se calcula la caja
 
 [ServicioCaja](../src/main/java/com/alvear/multigraficaalvear/caja/ServicioCaja.java) valida el período y solicita una lectura de las ventas y sus pagos. [CalculadoraCierre](../src/main/java/com/alvear/multigraficaalvear/caja/CalculadoraCierre.java) reconstruye el saldo en centavos hasta la fecha elegida. Necesita el historial completo para distinguir un anticipo antiguo de un pago posterior al cierre.

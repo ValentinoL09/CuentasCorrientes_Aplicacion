@@ -86,7 +86,7 @@ final class Dialogos {
         return area;
     }
 
-    private static Screen pantalla(Window w) {
+    static Screen pantalla(Window w) {
         return Screen.getScreensForRectangle(w.getX(), w.getY(), w.getWidth(), w.getHeight())
                 .stream().findFirst().orElse(Screen.getPrimary());
     }

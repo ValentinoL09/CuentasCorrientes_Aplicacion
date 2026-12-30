@@ -1,8 +1,8 @@
 package com.alvear.multigraficaalvear.controllers;
 
-import com.alvear.multigraficaalvear.daos.ServicioDAO.Entrada;
-import com.alvear.multigraficaalvear.daos.ServicioDAO.Uso;
 import com.alvear.multigraficaalvear.models.FichaServicio;
+import com.alvear.multigraficaalvear.servicios.RepositorioServicios.Entrada;
+import com.alvear.multigraficaalvear.servicios.RepositorioServicios.Uso;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;

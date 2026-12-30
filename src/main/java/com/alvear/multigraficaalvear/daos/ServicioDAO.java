@@ -4,31 +4,18 @@ import com.alvear.multigraficaalvear.config.DatabaseConnection;
 import com.alvear.multigraficaalvear.config.Transaccion;
 import com.alvear.multigraficaalvear.models.FichaServicio;
 import com.alvear.multigraficaalvear.models.Servicio;
+import com.alvear.multigraficaalvear.servicios.RepositorioServicios;
 import com.alvear.multigraficaalvear.utils.Importes;
 
 import java.sql.*;
 import java.time.LocalDate;
 import java.util.*;
 
-public class ServicioDAO {
+public class ServicioDAO implements RepositorioServicios {
     private final Connection connection;
 
     public ServicioDAO() { this(DatabaseConnection.getInstance().getConnection()); }
     public ServicioDAO(Connection connection) { this.connection = connection; }
-
-    public record Uso(int venta, LocalDate fecha, String cliente, long minimo, long maximo) {}
-    public record Entrada(FichaServicio ficha, int ventas, List<Uso> recientes) {
-        public int id() { return ficha.id(); }
-    }
-
-    public record Edicion(FichaServicio antes, FichaServicio despues) {
-        public Edicion {
-            if (antes == null && despues == null || antes != null && despues != null && antes.id() != despues.id())
-                throw new IllegalArgumentException("La edición no corresponde al servicio.");
-        }
-        public int id() { return (antes != null ? antes : despues).id(); }
-        public Edicion inversa() { return new Edicion(despues, antes); }
-    }
 
     private static FichaServicio leer(ResultSet rs) throws SQLException {
         double precio = rs.getDouble("precio_sugerido");
@@ -56,6 +43,7 @@ public class ServicioDAO {
     }
 
     /** Un servicio repetido en distintos renglones de una venta cuenta una sola vez. */
+    @Override
     public List<Entrada> catalogo() throws SQLException {
         String sql = """
                 WITH usos AS (
@@ -93,6 +81,7 @@ public class ServicioDAO {
     }
 
     /** Se vuelve a verificar cada fila dentro de la transacción, incluso al deshacer. */
+    @Override
     public List<Edicion> aplicar(List<Edicion> cambios) throws SQLException {
         if (cambios.isEmpty()) throw new IllegalArgumentException("No hay cambios para guardar.");
         var guardados = new ArrayList<Edicion>();

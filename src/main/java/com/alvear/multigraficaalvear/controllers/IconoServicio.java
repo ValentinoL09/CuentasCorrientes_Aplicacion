@@ -1,5 +1,6 @@
 package com.alvear.multigraficaalvear.controllers;
 
+import com.alvear.multigraficaalvear.servicios.ConsultaServicios;
 import javafx.scene.layout.StackPane;
 import javafx.scene.shape.SVGPath;
 
@@ -78,7 +79,7 @@ enum IconoServicio {
     }
 
     static IconoServicio detectar(String texto) {
-        String s = CatalogoServicios.clave(texto);
+        String s = ConsultaServicios.clave(texto);
         if (s.isEmpty()) return null;
         if (s.contains("vinilo de corte") || s.contains("vinilos de corte")) return VINILO;
         for (var icono : PRIORIDAD) if (icono.palabras.matcher(s).find()) return icono;
@@ -92,7 +93,7 @@ enum IconoServicio {
 
     static String descripcion(String clave) {
         var fijo = buscar(clave);
-        return fijo == null ? "automático" : "· " + fijo.nombre;
+        return fijo == null ? "automático" : fijo.nombre;
     }
 
     static IconoServicio resolver(String manual, String nombre, String categoria) {
