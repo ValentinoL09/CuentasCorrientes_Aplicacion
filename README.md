@@ -104,9 +104,9 @@ La interfaz usa JavaFX y FXML. Los datos se guardan en SQLite mediante JDBC y lo
 
 [![Pruebas en Windows para main](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/workflows/pruebas.yml/badge.svg?branch=main&event=push)](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/workflows/pruebas.yml)
 
-[GitHub Actions](.github/workflows/pruebas.yml) ejecuta la misma suite de JUnit 5 con Java 17 y 24. Las pruebas usan bases en memoria o temporales. JaCoCo mide la cobertura.
+[GitHub Actions](.github/workflows/pruebas.yml) ejecuta la misma suite de JUnit 5 con Java 17 y 24. Las pruebas usan bases en memoria o temporales. Las pruebas de arquitectura detectan accesos directos a la base desde las pantallas y dependencias de la interfaz en las reglas de negocio.
 
-En la [ejecución de referencia de `dadd0f2`](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/runs/52216120948) pasaron **176 de 176 pruebas en cada entorno**, sin errores ni omisiones. [Cómo consultar y reproducir la cobertura](docs/desarrollo.md#pruebas-y-cobertura).
+JaCoCo comprueba la cobertura global y la de cada uno de los cinco paquetes de negocio. Consultá los [mínimos y los comandos para reproducir los controles](docs/desarrollo.md#controles-de-calidad).
 
 ## Probar y compilar
 

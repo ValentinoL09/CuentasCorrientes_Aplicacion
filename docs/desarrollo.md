@@ -66,7 +66,30 @@ Para reproducir la verificación de [GitHub Actions](../.github/workflows/prueba
 .\mvnw.cmd -B -ntp -Pcobertura clean verify
 ```
 
-Abrí `target/site/jacoco/index.html` para consultar la cobertura por paquete y clase. Los resultados individuales de JUnit quedan en `target/surefire-reports`. El perfil `cobertura` es opcional y no exige un porcentaje mínimo.
+Abrí `target/site/jacoco/index.html` para consultar la cobertura por paquete y clase. Los resultados individuales de JUnit quedan en `target/surefire-reports`. El perfil `cobertura` genera el informe y comprueba los mínimos en la fase `verify`. GitHub Actions ejecuta ese mismo comando en cada JDK.
+
+### Controles de calidad
+
+| Alcance de JaCoCo | Mínimo de líneas | Mínimo de ramas |
+| --- | ---: | ---: |
+| Proyecto completo | 78 % | 65 % |
+| Cada paquete de negocio (`ventas`, `pagos`, `caja`, `clientes` y `servicios`) | 95 % | 90 % |
+
+Los mínimos del [perfil de Maven](../pom.xml) se aplican al total y a cada uno de los cinco paquetes por separado. Una buena cobertura de ventas no compensa una caída en pagos. Los límites dejan margen frente a pequeñas diferencias entre entornos. Si la cobertura sube de forma sostenida, revisá los mínimos con los resultados de ambos JDK.
+
+- **Mientras desarrollás**, ejecutá una prueba puntual con `.\mvnw.cmd "-Dtest=ServicioVentasTest" test`. Para revisar la arquitectura, usá `.\mvnw.cmd "-Dtest=ArquitecturaTest" test`. La fase `test` permite trabajar por partes sin evaluar los porcentajes del proyecto entero.
+- **Antes de subir cambios**, ejecutá la verificación completa con `-Pcobertura clean verify`, sin filtrar pruebas. Si aparece `Rule violated`, buscá el paquete y el contador indicados en el informe. Revisá qué comportamiento quedó sin probar y agregá un caso que lo compruebe. Un informe parcial no representa a la suite completa.
+
+[ArquitecturaTest](../src/test/java/com/alvear/multigraficaalvear/arquitectura/ArquitecturaTest.java) usa ASM con alcance de prueba para leer las referencias directas de las clases compiladas, incluidas las internas. Si encuentra una infracción, muestra la clase de origen y el tipo que utiliza.
+
+| Origen | Dependencias que detecta la prueba |
+| --- | --- |
+| Paquetes de negocio | Interfaz gráfica, controladores, DAO, configuración y acceso directo a la base. |
+| Controladores | DAO, configuración y acceso directo a la base. |
+| DAO y configuración | Interfaz gráfica y controladores. |
+| Modelos | Interfaz gráfica, controladores, persistencia y paquetes de negocio. |
+
+Los contratos actuales pueden propagar `SQLException`. La prueba permite esa excepción y comprueba los demás tipos de JDBC. Por ejemplo, si un controlador pasa a usar `VentaDAO`, revisá el contrato del servicio e inyectá la implementación desde la fábrica. El análisis cubre referencias de tipos en el código compilado. Las dependencias cargadas por nombre mediante reflexión o FXML requieren pruebas de ejecución.
 
 ### Qué verifican las pruebas
 
@@ -152,14 +175,7 @@ Para probar el flujo usá dos fichas llamadas Taller Sur con distintos encargado
 
 El flujo se ejecuta al subir cambios a una rama y al abrir o actualizar un pull request. Los dos entornos compilan para Java 17 con el Wrapper del proyecto. Este flujo se limita a las pruebas y a los informes. La insignia del README corresponde a los envíos a `main`.
 
-[Resultados del commit `dadd0f2`](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/runs/52216120948). Cada fila representa una ejecución de la misma suite.
-
-| JDK | Aprobadas | Fallos | Errores | Omitidas | Líneas cubiertas | Ramas cubiertas |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 17 | 176/176 | 0 | 0 | 0 | 1.901/5.684 | 1.000/3.110 |
-| 24 | 176/176 | 0 | 0 | 0 | 1.901/5.687 | 1.000/3.110 |
-
-La suite cubrió aproximadamente el 33,4 % de las líneas y el 32,2 % de las ramas del código analizado. Conviene complementar estas pruebas con el [recorrido de la interfaz](uso.md).
+En la [ejecución de referencia de `e11f1f7`](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/runs/53046385321) pasaron 328 pruebas con cada JDK, sin fallos, errores ni omisiones. Esa ejecución es anterior a las cinco pruebas de arquitectura. Para validar el diseño y el escalado en una pantalla física, complementá la suite con el [recorrido de la interfaz](uso.md).
 
 En [Actions → Pruebas en Windows](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/workflows/pruebas.yml), elegí una ejecución y el informe del JDK que te interesa. Los archivos se conservan durante 14 días. Descomprimí el ZIP y abrí `site/jacoco/index.html`. Los XML están en `surefire-reports`. Si falla una prueba, la cobertura puede ser parcial.
 
