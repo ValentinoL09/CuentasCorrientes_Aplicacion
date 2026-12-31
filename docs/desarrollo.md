@@ -80,6 +80,15 @@ Abrí `target/site/jacoco/index.html` para consultar la cobertura por paquete y 
 | [DatabaseConnectionTest](../src/test/java/com/alvear/multigraficaalvear/config/DatabaseConnectionTest.java) | Reabrir la base entre operaciones y detenerse si falta el archivo o una tabla. |
 | [TransaccionTest](../src/test/java/com/alvear/multigraficaalvear/config/TransaccionTest.java) | Simular la pérdida de respuesta después del commit de una venta y de un pago. |
 | [AccesoDatosTest](../src/test/java/com/alvear/multigraficaalvear/daos/AccesoDatosTest.java) | Contrastar ventas, abonos y correcciones con los saldos y la caja después de reconectar. |
+| [MenuPrincipalTest](../src/test/java/com/alvear/multigraficaalvear/interfaz/MenuPrincipalTest.java) | Verificar importes, estados, navegación, borradores y recuperación del resumen en JavaFX. |
+
+### Pruebas del menú principal
+
+Para ejecutar solo estos recorridos desde PowerShell, usá `.\mvnw.cmd "-Dtest=MenuPrincipalTest" test`. La primera ejecución puede descargar Monocle. Es una dependencia de prueba. Surefire usa una pantalla virtual y renderizado por software únicamente en la JVM de pruebas. La aplicación conserva su configuración gráfica habitual.
+
+[EntornoFX](../src/test/java/com/alvear/multigraficaalvear/interfaz/EntornoFX.java) inicia JavaFX una vez por suite y ejecuta cada método `@Test` en el hilo de la interfaz. El límite de 30 segundos por método permite detectar bloqueos. Para nuevos casos sincrónicos, usá `@ExtendWith(EntornoFX.class)` y manipulá los controles dentro del método de prueba. Si una operación es asíncrona, coordiná la prueba con su finalización sin bloquear el hilo gráfico.
+
+Cada caso carga el FXML y la fábrica de controladores con una base SQLite temporal propia. El recorrido excluye el arranque de respaldos, el actualizador y el archivo de trabajo del negocio. La prueba de recuperación provoca deliberadamente el mensaje «Fallo de lectura simulado por MenuPrincipalTest». Verificá el resultado en Surefire. Estos recorridos comprueban los controles y sus datos. La apariencia, el foco del teclado y el escalado de Windows siguen requiriendo revisión manual.
 
 ### Conexión y transacciones
 
