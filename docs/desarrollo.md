@@ -82,6 +82,9 @@ Abrí `target/site/jacoco/index.html` para consultar la cobertura por paquete y 
 | [AccesoDatosTest](../src/test/java/com/alvear/multigraficaalvear/daos/AccesoDatosTest.java) | Contrastar ventas, abonos y correcciones con los saldos y la caja después de reconectar. |
 | [MenuPrincipalTest](../src/test/java/com/alvear/multigraficaalvear/interfaz/MenuPrincipalTest.java) | Verificar importes, estados, navegación, borradores y recuperación del resumen en JavaFX. |
 | [FlujoCobrosTest](../src/test/java/com/alvear/multigraficaalvear/interfaz/FlujoCobrosTest.java) | Comprobar una venta con seña, abonos, correcciones, cancelaciones y cierres de distintos días. |
+| [CatalogosTest](../src/test/java/com/alvear/multigraficaalvear/interfaz/CatalogosTest.java) | Comprobar homónimos, CUIT, cuentas, íconos, cambios de precio y operaciones de deshacer. |
+| [RespaldosFXTest](../src/test/java/com/alvear/multigraficaalvear/controllers/RespaldosFXTest.java) | Configurar la retención, cancelar una recuperación y volver al estado previo en una base temporal. |
+| [ActualizacionesFXTest](../src/test/java/com/alvear/multigraficaalvear/controllers/ActualizacionesFXTest.java) | Probar el panel con publicaciones locales, borradores y paquetes que no coinciden con su ficha. |
 
 ### Pruebas del menú principal
 
@@ -98,6 +101,20 @@ Desde PowerShell, ejecutá `.\mvnw.cmd "-Dtest=MenuPrincipalTest,FlujoCobrosTest
 El recorrido principal registra $100.000,50 con una seña de $25.000,50, agrega $30.000 y corrige ese abono a $20.000. Deben quedar dos pagos, $45.000,50 cobrados y $55.000 pendientes. Otro caso verifica que un abono de hoy sobre una venta de ayer figure en la caja de hoy y conserve el saldo que había al cierre de ayer.
 
 Dos casos instalan disparadores SQLite temporales para interrumpir el registro del anticipo o la auditoría de una corrección. Los mensajes «Fallo simulado de anticipo» y «Fallo simulado de auditoría» son deliberados. Verificá en Surefire que los casos aprueben y que se hayan revertido los cambios correspondientes.
+
+### Catálogos, respaldos y actualizaciones
+
+Para ejecutar los cinco grupos de pruebas de interfaz, usá este comando en PowerShell.
+
+```powershell
+.\mvnw.cmd "-Dtest=MenuPrincipalTest,FlujoCobrosTest,CatalogosTest,RespaldosFXTest,ActualizacionesFXTest" test
+```
+
+- **Clientes y Servicios.** El menú abre las vistas reales sobre SQLite temporal. Hay dos clientes llamados Taller Sur con deudas distintas y dos servicios llamados Impresión a $12.500. Al aplicar un 10 % solo a los visibles de Vinilos, el servicio #012 debe pasar a $13.750, el #027 debe quedar en $12.500 y la venta anterior debe conservar sus $10.000.
+- **Respaldos.** Se ejercitan los diálogos junto con un gestor que trabaja en el directorio temporal de cada prueba. La recuperación se confirma escribiendo `RECUPERAR`. El caso verifica también la copia previa y la usa para volver atrás. Los selectores nativos de carpetas y la agenda automática del programa quedan fuera de estos recorridos.
+- **Actualizaciones.** El panel usa el canal local `demo` y [FichaDemo](../src/test/java/com/alvear/multigraficaalvear/actualizacion/FichaDemo.java) con claves efímeras. Se comprueban el rechazo de una ficha alterada, el reintento, la postergación, el bloqueo por borradores y el rechazo de un paquete modificado. La prueba espera el control de resultado mientras JavaFX procesa eventos. No se consulta Internet ni se ejecuta un instalador.
+
+Los casos de respaldos y actualizaciones montan cada componente por separado. Para probarlos, evitá iniciar `MainApp` o el coordinador automático de respaldos, que toma el directorio de trabajo como raíz. La instalación completa y el reinicio se validan por separado en una PC de prueba.
 
 ### Conexión y transacciones
 

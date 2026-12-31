@@ -14,7 +14,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Comparte el toolkit hasta el fin de la suite. Cada @Test corre en el hilo de JavaFX. */
-final class EntornoFX implements BeforeAllCallback, InvocationInterceptor {
+public final class EntornoFX implements BeforeAllCallback, InvocationInterceptor {
     private static final int LIMITE_SEGUNDOS = 30;
 
     private static final class Sesion implements ExtensionContext.Store.CloseableResource {

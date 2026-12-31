@@ -13,11 +13,11 @@ import java.util.function.Consumer;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Atiende los diálogos modales que abre una acción, incluso si aparecen en secuencia. */
-final class DialogosFX {
+public final class DialogosFX {
     private DialogosFX() {}
 
     @SafeVarargs
-    static void responder(Runnable abrir, Consumer<DialogPane>... pasos) {
+    public static void responder(Runnable abrir, Consumer<DialogPane>... pasos) {
         var pendientes = new ArrayDeque<Consumer<DialogPane>>();
         for (var paso : pasos) pendientes.add(paso);
         var fallo = new AtomicReference<Throwable>();
@@ -49,13 +49,13 @@ final class DialogosFX {
         assertTrue(pendientes.isEmpty(), "Faltó un diálogo de confirmación");
     }
 
-    static Button boton(DialogPane panel, ButtonBar.ButtonData dato) {
+    public static Button boton(DialogPane panel, ButtonBar.ButtonData dato) {
         var tipo = panel.getButtonTypes().stream().filter(b -> b.getButtonData() == dato)
                 .findFirst().orElseThrow(() -> new AssertionError("Falta la acción " + dato));
         return (Button) panel.lookupButton(tipo);
     }
 
-    static Consumer<DialogPane> aceptar(String titulo) {
+    public static Consumer<DialogPane> aceptar(String titulo) {
         return panel -> {
             assertEquals(titulo, ((Stage) panel.getScene().getWindow()).getTitle());
             var accion = boton(panel, titulo.equals("Revisar venta")
@@ -65,7 +65,7 @@ final class DialogosFX {
         };
     }
 
-    static void cancelar(DialogPane panel) {
+    public static void cancelar(DialogPane panel) {
         boton(panel, ButtonBar.ButtonData.CANCEL_CLOSE).fire();
     }
 
