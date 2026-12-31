@@ -1,28 +1,18 @@
 package com.alvear.multigraficaalvear.interfaz;
 
-import com.alvear.multigraficaalvear.FabricaControladores;
-import com.alvear.multigraficaalvear.MainApp;
 import com.alvear.multigraficaalvear.config.DatabaseConnection;
-import com.alvear.multigraficaalvear.config.FuenteConexion;
-import com.alvear.multigraficaalvear.controllers.MainDashboardController;
 import com.alvear.multigraficaalvear.daos.PagoDAO;
 import com.alvear.multigraficaalvear.daos.VentaDAO;
 import com.alvear.multigraficaalvear.models.CuentaCliente;
 import com.alvear.multigraficaalvear.models.Pago;
 import com.alvear.multigraficaalvear.models.Venta;
-import javafx.fxml.FXMLLoader;
-import javafx.scene.Node;
-import javafx.scene.Scene;
 import javafx.scene.control.*;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.VBox;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.sql.SQLException;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -211,61 +201,6 @@ class MenuPrincipalTest {
             assertEquals("$ 0", menu.texto("lblPendiente"));
             menu.volver();
             assertEquals("$ 90.000,50", menu.texto("lblPendiente"));
-        }
-    }
-
-    /** Usa la vista y la fábrica reales, sin lanzar MainApp, el actualizador ni los respaldos. */
-    private static final class Menu {
-        private final FXMLLoader loader = new FXMLLoader(MainApp.class.getResource("views/MainDashboardView.fxml"));
-        private final BorderPane marco;
-        private final MainDashboardController controlador;
-
-        Menu(FuenteConexion fuente) throws Exception {
-            loader.setControllerFactory(new FabricaControladores(fuente));
-            marco = loader.load();
-            controlador = loader.getController();
-            new Scene(marco, 1280, 720);
-        }
-
-        private Node nodo(String id) {
-            return assertInstanceOf(Node.class, loader.getNamespace().get(id), id);
-        }
-
-        String texto(String id) { return ((Label) nodo(id)).getText(); }
-        boolean visible(String id) { return nodo(id).isVisible(); }
-
-        void pulsar(String id) {
-            var boton = (Button) nodo(id);
-            assertTrue(boton.isVisible() && !boton.isDisabled(), id);
-            boton.fire();
-        }
-
-        String mensajeVacio(String id) {
-            var hijos = ((VBox) nodo(id)).getChildren();
-            assertEquals(1, hijos.size());
-            return assertInstanceOf(Label.class, hijos.get(0)).getText();
-        }
-
-        List<Button> filas(String id) {
-            return ((VBox) nodo(id)).getChildren().stream()
-                    .filter(Button.class::isInstance).map(Button.class::cast).toList();
-        }
-
-        void volver() {
-            assertFalse(visible("btnActualizaciones"));
-            pulsar("btnInicio");
-            assertSame(nodo("inicio"), marco.getCenter());
-            assertFalse(visible("btnInicio"));
-            assertTrue(visible("btnActualizaciones"));
-            assertTrue(visible("resumen"));
-        }
-
-        Node buscar(String id) {
-            marco.applyCss();
-            marco.layout();
-            var control = marco.getCenter().lookup("#" + id);
-            assertNotNull(control, "Falta el control " + id);
-            return control;
         }
     }
 }

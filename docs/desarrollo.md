@@ -81,6 +81,7 @@ Abrí `target/site/jacoco/index.html` para consultar la cobertura por paquete y 
 | [TransaccionTest](../src/test/java/com/alvear/multigraficaalvear/config/TransaccionTest.java) | Simular la pérdida de respuesta después del commit de una venta y de un pago. |
 | [AccesoDatosTest](../src/test/java/com/alvear/multigraficaalvear/daos/AccesoDatosTest.java) | Contrastar ventas, abonos y correcciones con los saldos y la caja después de reconectar. |
 | [MenuPrincipalTest](../src/test/java/com/alvear/multigraficaalvear/interfaz/MenuPrincipalTest.java) | Verificar importes, estados, navegación, borradores y recuperación del resumen en JavaFX. |
+| [FlujoCobrosTest](../src/test/java/com/alvear/multigraficaalvear/interfaz/FlujoCobrosTest.java) | Comprobar una venta con seña, abonos, correcciones, cancelaciones y cierres de distintos días. |
 
 ### Pruebas del menú principal
 
@@ -89,6 +90,14 @@ Para ejecutar solo estos recorridos desde PowerShell, usá `.\mvnw.cmd "-Dtest=M
 [EntornoFX](../src/test/java/com/alvear/multigraficaalvear/interfaz/EntornoFX.java) inicia JavaFX una vez por suite y ejecuta cada método `@Test` en el hilo de la interfaz. El límite de 30 segundos por método permite detectar bloqueos. Para nuevos casos sincrónicos, usá `@ExtendWith(EntornoFX.class)` y manipulá los controles dentro del método de prueba. Si una operación es asíncrona, coordiná la prueba con su finalización sin bloquear el hilo gráfico.
 
 Cada caso carga el FXML y la fábrica de controladores con una base SQLite temporal propia. El recorrido excluye el arranque de respaldos, el actualizador y el archivo de trabajo del negocio. La prueba de recuperación provoca deliberadamente el mensaje «Fallo de lectura simulado por MenuPrincipalTest». Verificá el resultado en Surefire. Estos recorridos comprueban los controles y sus datos. La apariencia, el foco del teclado y el escalado de Windows siguen requiriendo revisión manual.
+
+### Recorridos de ventas, cuentas y caja
+
+Desde PowerShell, ejecutá `.\mvnw.cmd "-Dtest=MenuPrincipalTest,FlujoCobrosTest" test` para probar las tres pantallas junto con el menú. [Menu](../src/test/java/com/alvear/multigraficaalvear/interfaz/Menu.java) carga las vistas y [DialogosFX](../src/test/java/com/alvear/multigraficaalvear/interfaz/DialogosFX.java) responde a los diálogos al abrirse. La ventana de cada caso de cobros se cierra al terminar, incluso si falla una comprobación.
+
+El recorrido principal registra $100.000,50 con una seña de $25.000,50, agrega $30.000 y corrige ese abono a $20.000. Deben quedar dos pagos, $45.000,50 cobrados y $55.000 pendientes. Otro caso verifica que un abono de hoy sobre una venta de ayer figure en la caja de hoy y conserve el saldo que había al cierre de ayer.
+
+Dos casos instalan disparadores SQLite temporales para interrumpir el registro del anticipo o la auditoría de una corrección. Los mensajes «Fallo simulado de anticipo» y «Fallo simulado de auditoría» son deliberados. Verificá en Surefire que los casos aprueben y que se hayan revertido los cambios correspondientes.
 
 ### Conexión y transacciones
 
