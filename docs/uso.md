@@ -105,6 +105,10 @@ El historial distingue la integridad del archivo de la posibilidad de recuperar 
 
 **Protegida** identifica la automática más reciente que pasó ambos controles. Si queda fuera de las 7, 15 o 30 automáticas locales que se conservan, se guarda además del límite. Si ninguna pasa los controles, la limpieza se suspende. Revisá el espacio disponible y los datos de origen. Las manuales y los envíos pendientes siguen fuera de la limpieza.
 
+**Cómo leer el historial.** Si elegiste guardar siete automáticas y las siete últimas están bloqueadas, podés ver una octava con el sello **Protegida**. Antes de recuperar, compará la fecha y los recuentos con lo que esperás encontrar. Para salir de la vista previa sin cambios, elegí **Cancelar**.
+
+Que una copia figure como **Apta** indica que superó los controles disponibles. Antes de depender de una copia antigua, ensayá la recuperación en otra instalación aislada y compará los artículos, los importes y los pagos con tus comprobantes.
+
 **Confirmar una recuperación reemplaza los datos actuales.** Los movimientos posteriores a la copia dejarán de aparecer. El sistema guarda una copia **Antes de recuperar**. Antes de una recuperación real, conservá además un respaldo independiente y cerrá otras instancias del programa.
 
 ## Actualizaciones para Windows

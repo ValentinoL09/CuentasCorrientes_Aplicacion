@@ -134,7 +134,7 @@ Para ejecutar los cinco grupos de pruebas de interfaz, usá este comando en Powe
 ```
 
 - **Clientes y Servicios.** El menú abre las vistas reales sobre SQLite temporal. Hay dos clientes llamados Taller Sur con deudas distintas y dos servicios llamados Impresión a $12.500. Al aplicar un 10 % solo a los visibles de Vinilos, el servicio #012 debe pasar a $13.750, el #027 debe quedar en $12.500 y la venta anterior debe conservar sus $10.000.
-- **Respaldos.** Se ejercitan los diálogos junto con un gestor que trabaja en el directorio temporal de cada prueba. La recuperación se confirma escribiendo `RECUPERAR`. El caso verifica también la copia previa y la usa para volver atrás. Los selectores nativos de carpetas y la agenda automática del programa quedan fuera de estos recorridos.
+- **Respaldos.** La prueba de la pantalla carga el FXML y comprueba que una automática bloqueada muestre el motivo y que la protegida permita revisar la recuperación. Los diálogos se prueban con un gestor en un directorio temporal. La recuperación se confirma escribiendo `RECUPERAR`. El caso verifica también la copia previa y la usa para volver atrás. Los selectores nativos de carpetas y la agenda automática del programa quedan fuera de estos recorridos.
 - **Actualizaciones.** El panel usa el canal local `demo` y [FichaDemo](../src/test/java/com/alvear/multigraficaalvear/actualizacion/FichaDemo.java) con claves efímeras. Se comprueban el rechazo de una ficha alterada, el reintento, la postergación, el bloqueo por borradores y el rechazo de un paquete modificado. La prueba espera el control de resultado mientras JavaFX procesa eventos. No se consulta Internet ni se ejecuta un instalador.
 
 Los casos de respaldos y actualizaciones montan cada componente por separado. Para probarlos, evitá iniciar `MainApp` o el coordinador automático de respaldos, que toma el directorio de trabajo como raíz. La instalación completa y el reinicio se validan por separado en una PC de prueba.
@@ -171,11 +171,19 @@ Para probar el flujo usá dos fichas llamadas Taller Sur con distintos encargado
 
 [FiltroMovimientos](../src/main/java/com/alvear/multigraficaalvear/caja/FiltroMovimientos.java) calcula las filas visibles y su subtotal. Las tarjetas y el PDF usan el cierre completo. [CierrePeriodoTest](../src/test/java/com/alvear/multigraficaalvear/daos/CierrePeriodoTest.java) comprueba el recorrido con SQLite en memoria y un PDF temporal.
 
+### Comprobar la retención de respaldos
+
+Para repetir solo las pruebas del gestor y de la pantalla desde PowerShell, ejecutá `.\mvnw.cmd "-Dtest=GestorRespaldosTest,RespaldosFXTest" test`.
+
+La rotación se prueba con límites de 7, 15 y 30. Una copia apta queda detrás de varias con pagos incoherentes. Tras reiniciar el gestor, la prueba recupera la copia protegida, compara el importe y genera otra automática sana para comprobar que vuelve a regir el límite. Otro caso comprueba que la limpieza se suspenda cuando ninguna automática supera la revisión.
+
+La prueba de cantidades inválidas controla dos momentos, la vista previa y la aplicación sobre una copia temporal. Comprueba que el rechazo deje intactos tanto el archivo de origen como la base activa.
+
 ### Resultados en Windows
 
 El flujo se ejecuta al subir cambios a una rama y al abrir o actualizar un pull request. Los dos entornos compilan para Java 17 con el Wrapper del proyecto. Este flujo se limita a las pruebas y a los informes. La insignia del README corresponde a los envíos a `main`.
 
-En la [ejecución de referencia de `e11f1f7`](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/runs/53046385321) pasaron 328 pruebas con cada JDK, sin fallos, errores ni omisiones. Esa ejecución es anterior a las cinco pruebas de arquitectura. Para validar el diseño y el escalado en una pantalla física, complementá la suite con el [recorrido de la interfaz](uso.md).
+En la [ejecución de referencia de `06dc3e6`](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/runs/53192941395) pasaron 344 pruebas con cada JDK, sin fallos, errores ni omisiones. El total incluye las cinco pruebas de arquitectura, 81 de `GestorRespaldosTest` y cinco de `RespaldosFXTest`. Para validar el diseño y el escalado en una pantalla física, complementá la suite con el [recorrido de la interfaz](uso.md).
 
 En [Actions → Pruebas en Windows](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/workflows/pruebas.yml), elegí una ejecución y el informe del JDK que te interesa. Los archivos se conservan durante 14 días. Descomprimí el ZIP y abrí `site/jacoco/index.html`. Los XML están en `surefire-reports`. Si falla una prueba, la cobertura puede ser parcial.
 

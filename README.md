@@ -106,6 +106,8 @@ La interfaz usa JavaFX y FXML. Los datos se guardan en SQLite mediante JDBC y lo
 
 [GitHub Actions](.github/workflows/pruebas.yml) ejecuta la misma suite de JUnit 5 con Java 17 y 24. Las pruebas usan bases en memoria o temporales. Las pruebas de arquitectura detectan accesos directos a la base desde las pantallas y dependencias de la interfaz en las reglas de negocio.
 
+En la [ejecución de referencia de `06dc3e6`](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/actions/runs/53192941395), los dos entornos aprobaron las **344 pruebas**. Entre ellas hay casos de corrección de cobros, cierre por fecha y recuperación de respaldos.
+
 JaCoCo comprueba la cobertura global y la de cada uno de los cinco paquetes de negocio. Consultá los [mínimos y los comandos para reproducir los controles](docs/desarrollo.md#controles-de-calidad).
 
 ## Probar y compilar
@@ -124,13 +126,14 @@ Para recorrer el caso de Taller Sur desde una base vacía, seguí la [guía de u
 
 ## Respaldos y actualizaciones
 
-- **Respaldos.** El sistema permite programar copias locales, enviar una segunda copia a un pendrive y [revisar los datos antes de recuperar](docs/uso.md#respaldos).
+- **Respaldos.** La limpieza conserva la última automática que superó los controles de archivo y datos, aunque exceda el límite elegido. Se puede enviar otra copia a un pendrive y [revisar el historial antes de recuperar](docs/uso.md#respaldos).
 - **Actualizaciones.** La instalación para Windows comprueba la firma y crea un respaldo antes de instalar una nueva versión. Los [archivos de actualización](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/releases) requieren una instalación compatible. La [guía de distribución](distribucion/README.md) explica cómo preparar los paquetes.
 
 ## Próximas mejoras
 
 - Registrar el medio de pago de cada cobro y mostrar el desglose en caja.
-- Ampliar las pruebas de las reglas de negocio a medida que se separan de los controladores JavaFX.
+- Unificar la búsqueda por número de cliente y de venta en Clientes y Cuentas corrientes.
+- Mostrar el detalle de los cambios en más historiales.
 
 ## Autor
 
