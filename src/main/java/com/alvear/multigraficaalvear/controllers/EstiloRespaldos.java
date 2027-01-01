@@ -87,8 +87,8 @@ final class EstiloRespaldos {
                     case IMPORTADA -> baldosa("abrir", "lila");
                 };
                 var panel = historial.get();
-                boolean sana = c.error().isEmpty() && !panel.bloqueada(c);
-                String detalle = c.tipo() + (!sana ? " · Revisar" : panel.protegida(c) ? " · Protegida" : c.tipo()==Tipo.IMPORTADA ? "" :
+                boolean sana = c.error().isEmpty() && !panel.bloqueada(c) && !panel.advertencia(c);
+                String detalle = c.tipo() + (panel.advertencia(c) ? " · Advertencia" : !sana ? " · Revisar" : panel.protegida(c) ? " · Protegida" : c.tipo()==Tipo.IMPORTADA ? "" :
                         c.pendiente() ? " · Pendiente" : c.enviada() ? " · PC y pendrive" : c.tipo()==Tipo.MANUAL ? " · Un archivo" : " · Solo PC");
                 var fila = new HBox(12, dibujo, doble(fecha(c.fecha()), detalle),
                         icono(sana && !c.pendiente() ? "ok" : "aviso"), icono("siguiente"));

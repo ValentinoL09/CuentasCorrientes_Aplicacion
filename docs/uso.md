@@ -103,6 +103,10 @@ Desde el menú principal, entrá en **Respaldar datos**.
 
 El historial distingue la integridad del archivo de la posibilidad de recuperar los datos. **Sin revisar** indica que falta evaluar los datos en esta sesión. Seleccioná **Verificar copia** para actualizar el diagnóstico. Si aparece **Bloqueada**, leé el motivo en la ficha y conservá el archivo. Por ejemplo, una cantidad nula, fraccionaria, fuera de rango o menor que uno bloquea la recuperación. La validación se repite antes de reemplazar los datos.
 
+**Con advertencias** indica que una o más ventas carecen de artículos. El sistema conserva los importes originales y no puede reconstruir esos totales. Comparalos con los comprobantes. Si decidís continuar, marcá la casilla de revisión y escribí `RECUPERAR`. Si tenés dudas, cancelá. Una automática con advertencias no reemplaza a la última protegida.
+
+En ventas con artículos se compara el total con los precios guardados al vender, aunque haya cambiado el catálogo. Se admite redondear al centavo por unidad, por renglón o al final de la venta. Si ningún cálculo coincide o si falta una referencia obligatoria, la recuperación queda bloqueada. Un cliente o tipo de venta sin asignar se admite cuando el campo es nulo. Un identificador cargado debe existir.
+
 **Protegida** identifica la automática más reciente que pasó ambos controles. Si queda fuera de las 7, 15 o 30 automáticas locales que se conservan, se guarda además del límite. Si ninguna pasa los controles, la limpieza se suspende. Revisá el espacio disponible y los datos de origen. Las manuales y los envíos pendientes siguen fuera de la limpieza.
 
 **Cómo leer el historial.** Si elegiste guardar siete automáticas y las siete últimas están bloqueadas, podés ver una octava con el sello **Protegida**. Antes de recuperar, compará la fecha y los recuentos con lo que esperás encontrar. Para salir de la vista previa sin cambios, elegí **Cancelar**.

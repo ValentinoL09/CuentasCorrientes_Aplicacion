@@ -43,12 +43,18 @@ public final class GestorRespaldos {
             return new Copia(local,tipo,fecha,hash,totales,usb,identidad,enviada,error);
         }
     }
+    public record Diagnostico(boolean bloqueado, String motivo) {
+        public boolean advertencia() { return !bloqueado && !motivo.isEmpty(); }
+    }
     public record Panel(Preferencias opciones,List<Copia> copias,boolean conectado,int pendientes,String aviso,
-                        Map<Path,String> revisiones, Path protegida) {
-        public boolean bloqueada(Copia c) { return !revisiones.getOrDefault(c.local(),"").isEmpty(); }
+                        Map<Path,Diagnostico> revisiones, Path protegida) {
+        public boolean revisada(Copia c) { return revisiones.containsKey(c.local()); }
+        public boolean bloqueada(Copia c) { return revisada(c) && revisiones.get(c.local()).bloqueado(); }
+        public boolean advertencia(Copia c) { return revisada(c) && revisiones.get(c.local()).advertencia(); }
+        public String motivo(Copia c) { return revisiones.get(c.local()).motivo(); }
         public boolean protegida(Copia c) { return c.local().equals(protegida); }
     }
-    public record Revision(Path archivo,String hash,String huellaActual,Totales actual,Totales copia) {}
+    public record Revision(Path archivo,String hash,String huellaActual,Totales actual,Totales copia,String advertencia) {}
 
     private static final String FALLO="Falló la copia automática. Revisá la carpeta y el espacio disponible.";
     private static final String MARCA=".multigrafica-destino";
@@ -59,7 +65,7 @@ public final class GestorRespaldos {
     private final Clock reloj;
     private final Registro registro;
     // Última comprobación de esta sesión. Nunca autoriza una recuperación ni una eliminación.
-    private final Map<Path,String> revisiones = new HashMap<>();
+    private final Map<Path,Diagnostico> revisiones = new HashMap<>();
     private Path protegida;
     private boolean historialRevisado;
 
@@ -79,8 +85,10 @@ public final class GestorRespaldos {
         var lista = historial();
         String aviso = registro.aviso;
         var ultima = lista.stream().filter(c -> c.tipo()==Tipo.AUTOMATICA).findFirst();
-        if (ultima.isPresent() && !revisiones.getOrDefault(ultima.get().local(),"").isEmpty()) {
-            aviso = (aviso + " La última automática tiene la recuperación bloqueada. "
+        var resultado = ultima.map(c -> revisiones.get(c.local()));
+        if (resultado.isPresent() && !resultado.get().motivo().isEmpty()) {
+            aviso = (aviso + (resultado.get().advertencia() ? " La última automática tiene advertencias. "
+                    : " La última automática tiene la recuperación bloqueada. ")
                     + (protegida == null ? "No hay una automática apta confirmada. Limpieza suspendida. Revisá el espacio disponible." :
                     "Se conserva la última automática apta.")).trim();
         }
@@ -269,7 +277,7 @@ public final class GestorRespaldos {
             if (!huella(p).equals(c.hash()) || !comprobar(p,prueba).equals(c.totales()))
                 throw new IOException("El archivo cambió desde la última verificación.");
         } catch (Exception ex) {
-            revisiones.put(p,"Archivo no disponible o modificado.");
+            revisiones.put(p,new Diagnostico(true,"Archivo no disponible o modificado."));
             registro.entradas.put(p,c.estado(c.enviada(),"La copia local no está disponible o cambió."));
             if (p.equals(protegida)) buscarProtegida();
             registro.guardar();
@@ -289,11 +297,11 @@ public final class GestorRespaldos {
 
     public synchronized Revision revisar(Path p) throws Exception {
         var c=verificarCopia(p);
-        validarParaRecuperar(p);
+        String advertencia = validarParaRecuperar(p);
         String marca=cambios(base);
         try (var db=abrir(base,true);var st=db.createStatement()) {
             esquema(st,prueba,false);
-            return new Revision(p,c.hash(),marca,totales(st),c.totales());
+            return new Revision(p,c.hash(),marca,totales(st),c.totales(),advertencia);
         }
     }
 
@@ -338,13 +346,13 @@ public final class GestorRespaldos {
 
     private boolean diagnosticar(Path archivo) {
         try {
-            validarParaRecuperar(archivo);
-            revisiones.put(archivo,"");
-            return true;
+            String advertencia = validarParaRecuperar(archivo);
+            revisiones.put(archivo, new Diagnostico(false, advertencia));
+            return advertencia.isEmpty();
         } catch (Exception ex) {
             String motivo = ex.getMessage();
-            revisiones.put(archivo, ex instanceof java.sql.SQLException && motivo != null
-                    && !motivo.isBlank() && !motivo.startsWith("[") ? motivo : "No se pudieron revisar los datos.");
+            revisiones.put(archivo, new Diagnostico(true, ex instanceof java.sql.SQLException && motivo != null
+                    && !motivo.isBlank() && !motivo.startsWith("[") ? motivo : "No se pudieron revisar los datos."));
             return false;
         }
     }
@@ -370,7 +378,7 @@ public final class GestorRespaldos {
                 // Una unidad desconectada o un error de lectura nunca habilitan el borrado.
             }
             String error = "No se pudo verificar el archivo. Volvé a verificarlo.";
-            revisiones.put(p,error);
+            revisiones.put(p,new Diagnostico(true,error));
             if (c.error().isBlank()) registro.entradas.put(p,c.estado(c.enviada(),error));
         }
     }

@@ -122,8 +122,8 @@ public class RespaldosController {
         });
         boolean bloqueada = panel.bloqueada(c);
         String resultado = !ok ? "Revisar archivo" : bloqueada ? "Bloqueada" :
-                panel.protegida(c) ? "Protegida" : panel.revisiones().containsKey(c.local()) ? "Apta" : "Sin revisar";
-        sello(sello, ok && !bloqueada && panel.revisiones().containsKey(c.local()), resultado);
+                panel.advertencia(c) ? "Con advertencias" : panel.protegida(c) ? "Protegida" : panel.revisada(c) ? "Apta" : "Sin revisar";
+        sello(sello, ok && !bloqueada && !panel.advertencia(c) && panel.revisada(c), resultado);
         sello.setTooltip(new Tooltip(ok ? "Estado de la última verificación. Al recuperar, se vuelve a comprobar." : c.error()));
         nombre.setText(c.local().getFileName().toString());
         nombre.setTooltip(new Tooltip(c.local().toString()));
@@ -146,9 +146,10 @@ public class RespaldosController {
             nota = "Podés agregar un pendrive desde Configurar para las próximas copias.";
         }
         if (ok) {
-            String detalle = bloqueada ? "Recuperación bloqueada. " + panel.revisiones().get(c.local()) :
+            String detalle = bloqueada ? "Recuperación bloqueada. " + panel.motivo(c) :
+                    panel.advertencia(c) ? panel.motivo(c) :
                     panel.protegida(c) ? "Última automática apta. La limpieza la conserva." :
-                    panel.revisiones().containsKey(c.local()) ? "Apta para recuperar. Se comprobará otra vez al confirmar." :
+                    panel.revisada(c) ? "Apta para recuperar. Se comprobará otra vez al confirmar." :
                     "Usá «Verificar copia» para revisar los datos.";
             nota = nota.isEmpty() ? detalle : detalle + "\n" + nota;
         }
@@ -174,7 +175,8 @@ public class RespaldosController {
     }
 
     private void informar(Copia c, String texto) {
-        if (panel.bloqueada(c)) avisar("Recuperación bloqueada. " + panel.revisiones().get(c.local()), true);
+        if (panel.bloqueada(c)) avisar("Recuperación bloqueada. " + panel.motivo(c), true);
+        else if (panel.advertencia(c)) avisar(panel.motivo(c), true);
         else avisar(texto, false);
     }
 

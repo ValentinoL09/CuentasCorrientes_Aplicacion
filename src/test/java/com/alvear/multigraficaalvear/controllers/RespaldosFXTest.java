@@ -22,12 +22,40 @@ import static org.junit.jupiter.api.Assertions.*;
 @ExtendWith(EntornoFX.class)
 class RespaldosFXTest {
     @TempDir Path raiz;
+    @Test void exigeReconocerLaAdvertenciaAntesDeRecuperar() throws Exception {
+        var g=gestor();
+        try (var db=DatabaseConnection.abrir(raiz.resolve("multigrafica.db"),true);
+             var st=db.obtener().createStatement()) {
+            st.executeUpdate("INSERT INTO ventas(fecha,monto_total) VALUES('2025-08-12',100)");
+            var copia=g.manual(raiz.resolve("anterior.db"));
+            var revision=g.revisar(copia.local());
+            var loader = new javafx.fxml.FXMLLoader(getClass().getResource("/com/alvear/multigraficaalvear/views/RespaldosView.fxml"));
+            loader.load();
+            RespaldosController controller = loader.getController();
+            controller.mostrar(g.panel());
+            assertEquals("Con advertencias", ((Label)loader.getNamespace().get("sello")).getText());
+            assertFalse(((Button)loader.getNamespace().get("btnRevisar")).isDisabled());
+            responder(() -> assertFalse(DialogosRespaldos.confirmar(null,revision,copia)), p -> {
+                ((TextField)p.lookup("#confirmacion")).setText("RECUPERAR");
+                var aplicar=boton(p,OK_DONE);
+                assertTrue(aplicar.isDisabled());
+                var aviso=(CheckBox)p.lookup("#aceptarAdvertencia");
+                aviso.fire();
+                assertFalse(aplicar.isDisabled());
+                aviso.fire();
+                assertTrue(aplicar.isDisabled());
+                cancelar(p);
+            });
+        }
+    }
     @Test void historialDistingueArchivoIntegroDeRecuperacionBloqueada() throws Exception {
         try (var db = DatabaseConnection.abrir(raiz.resolve("multigrafica.db"), true);
              var st = db.obtener().createStatement()) {
             var g = gestor();
             st.executeUpdate("INSERT INTO clientes(nombre_empresa) VALUES('Ejemplo')");
             st.executeUpdate("INSERT INTO ventas(cliente_id,fecha,monto_total,monto_recibido) VALUES(1,'2026-12-20',100000,60000)");
+            st.executeUpdate("INSERT INTO servicios(nombre) VALUES('Lona')");
+            st.executeUpdate("INSERT INTO detalle_ventas(venta_id,servicio_id,cantidad,precio_unitario) VALUES(1,1,1,100000)");
             g.programar(true,false);
             st.executeUpdate("INSERT INTO pagos_cuenta_corriente(venta_id,fecha,monto_pagado) VALUES(1,'2026-12-20',80000)");
             g.programar(false,true);

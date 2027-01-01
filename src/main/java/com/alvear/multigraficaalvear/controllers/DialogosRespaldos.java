@@ -123,13 +123,19 @@ final class DialogosRespaldos {
         confirmar.getStyleClass().add("entrada");
         confirmar.setPromptText("RECUPERAR");
         confirmar.setAccessibleText("Escribí RECUPERAR para continuar");
+        var reconocer = new CheckBox("Revisé los importes de las ventas sin artículos");
+        reconocer.setId("aceptarAdvertencia");
+        boolean advertencia = !r.advertencia().isEmpty();
+        reconocer.setVisible(advertencia);
+        reconocer.setManaged(advertencia);
         d.getDialogPane().setContent(new VBox(11,texto("Revisar recuperación","titulo-edicion"),
                 new VBox(4, texto(seleccion.tipo()+" · "+EstiloRespaldos.fecha(seleccion.fecha()),"negrita"),nombre),
-                datos, parrafo("Se reemplazarán los datos actuales. Los movimientos posteriores dejarán de aparecer. Primero se guardará una copia para volver atrás.", "proteccion"),
-                texto("Escribí RECUPERAR para confirmar","etiqueta"), confirmar));
+                datos, parrafo((advertencia ? r.advertencia() + "\n" : "") + "Se reemplazarán los datos actuales. Los movimientos posteriores dejarán de aparecer. Primero se guardará una copia para volver atrás.", "proteccion"),
+                reconocer, texto("Escribí RECUPERAR para confirmar","etiqueta"), confirmar));
         var cancelar = boton(d,"Cancelar",CANCEL_CLOSE,"limpiar");
         var aplicar = boton(d,"Recuperar",OK_DONE,"peligro");
-        aplicar.disableProperty().bind(confirmar.textProperty().isNotEqualTo("RECUPERAR"));
+        var faltaTexto = confirmar.textProperty().isNotEqualTo("RECUPERAR");
+        aplicar.disableProperty().bind(advertencia ? faltaTexto.or(reconocer.selectedProperty().not()) : faltaTexto);
         aplicar.setDefaultButton(false);
         cancelar.setDefaultButton(true);
         return d.showAndWait().map(b -> b.getButtonData()==OK_DONE).orElse(false);

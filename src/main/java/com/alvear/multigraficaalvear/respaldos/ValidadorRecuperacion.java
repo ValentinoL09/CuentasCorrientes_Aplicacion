@@ -20,9 +20,11 @@ final class ValidadorRecuperacion {
             ORDER BY v.id, p.id
             """;
 
-    static void validar(Statement st) throws SQLException {
+    static String validar(Statement st) throws SQLException {
         validarVentas(st);
         validarPrecios(st);
+        ReferenciasRespaldo.validar(st);
+        return TotalesRespaldo.validar(st);
     }
 
     private static void validarVentas(Statement st) throws SQLException {

@@ -14,6 +14,105 @@ import static org.junit.jupiter.api.Assertions.*;
 import static com.alvear.multigraficaalvear.respaldos.GestorRespaldos.*;
 
 class GestorRespaldosTest {
+    @Test void bloqueaUnaDiferenciaInclusoSiElPrecioTieneTresDecimales() throws Exception {
+        rechazaCopia(candidata("UPDATE detalle_ventas SET cantidad=2,precio_unitario=50.125",
+                "UPDATE ventas SET monto_total=100.27"),"venta #1");
+    }
+
+    @Test void redondeoPorRenglonOAlFinal() throws Exception {
+        var c=candidata("UPDATE detalle_ventas SET cantidad=3,precio_unitario=25.125",
+                "INSERT INTO detalle_ventas(venta_id,servicio_id,cantidad,precio_unitario) VALUES(1,1,3,25.125)",
+                "UPDATE ventas SET monto_total=150.76");
+        assertEquals("",g.revisar(c.local()).advertencia());
+        g.recuperar(g.revisar(c.local()));
+        sql("UPDATE ventas SET monto_total=150.75");
+        assertEquals("",g.revisar(crear().local()).advertencia());
+    }
+
+    @Test void noSePuedeOmitirElAvisoEnLaRevision() throws Exception {
+        var c=candidata("DELETE FROM detalle_ventas",
+                "INSERT INTO ventas(fecha,monto_total) VALUES('2025-01-02',20)");
+        var r=g.revisar(c.local());
+        assertTrue(r.advertencia().contains("2 ventas"));
+        var omitida=new Revision(r.archivo(),r.hash(),r.huellaActual(),r.actual(),r.copia(),"");
+        byte[] antes=Files.readAllBytes(archivo);
+        assertThrows(IOException.class,()->g.recuperar(omitida));
+        assertArrayEquals(antes,Files.readAllBytes(archivo));
+    }
+
+    @Test void totalIncoherenteNoDesplazaLaAutomaticaApta() throws Exception {
+        g.configurar(Frecuencia.CIERRE,7,carpeta,null);
+        g.programar(false,true);
+        Path anterior=g.panel().protegida();
+        sql("UPDATE detalle_ventas SET cantidad=2");
+        for(int i=0;i<8;i++) { nuevo(); g.programar(false,true); }
+        var panel=aLas(10).consultar();
+        assertTrue(panel.bloqueada(panel.copias().get(0)));
+        assertEquals(anterior,panel.protegida());
+        assertTrue(Files.exists(anterior));
+    }
+
+    @Test void rechazaDiferenciaDeUnCentavoSinRedondeo() throws Exception {
+        rechazaCopia(candidata("UPDATE ventas SET monto_total=532.76"), "venta #1", "532,76", "532,75");
+    }
+
+    @Test void noUsaPrecioActualParaReconstruirUnaVenta() throws Exception {
+        var c = candidata("UPDATE servicios SET precio_sugerido=900");
+        g.recuperar(g.revisar(c.local()));
+        assertEquals("532.75",leer("SELECT precio_unitario FROM detalle_ventas"));
+    }
+
+    @Test void recalculaTodosLosRenglonesYAdmiteRedondeoHistorico() throws Exception {
+        var c = candidata("UPDATE detalle_ventas SET cantidad=2,precio_unitario=50.125",
+                "INSERT INTO detalle_ventas(venta_id,servicio_id,cantidad,precio_unitario) VALUES(1,1,1,1)",
+                "UPDATE ventas SET monto_total=101.26");
+        g.recuperar(g.revisar(c.local()));
+        assertEquals("101.26",leer("SELECT monto_total FROM ventas"));
+        assertEquals("50.125",leer("SELECT precio_unitario FROM detalle_ventas WHERE id=1"));
+    }
+
+    @Test void rechazaCantidadQueDesbordaElSubtotal() throws Exception {
+        rechazaCopia(candidata("UPDATE detalle_ventas SET cantidad=2147483647,precio_unitario=9999999999999"),
+                "venta #1");
+    }
+
+    @TestFactory Stream<DynamicTest> referenciasEnEsquemaAntiguo() {
+        return Stream.of(
+                List.of("ventas","cliente_id=999","venta #1","cliente #999"),
+                List.of("ventas","tipo_venta_id=999","venta #1","tipo de venta #999"),
+                List.of("detalle_ventas","venta_id=999","detalle #1","venta #999"),
+                List.of("detalle_ventas","servicio_id=999","detalle #1","servicio #999"),
+                List.of("detalle_ventas","servicio_id=NULL","detalle #1","servicio"),
+                List.of("detalle_ventas","venta_id=NULL","detalle #1","venta")
+        ).map(datos -> DynamicTest.dynamicTest(datos.get(1), () -> {
+            String tabla=datos.get(0);
+            var c=candidata("PRAGMA foreign_keys=OFF","CREATE TABLE antigua AS SELECT * FROM "+tabla,
+                    "DROP TABLE "+tabla, "ALTER TABLE antigua RENAME TO "+tabla,
+                    "CREATE UNIQUE INDEX id_historico ON "+tabla+"(id)",
+                    "UPDATE "+tabla+" SET "+datos.get(1));
+            rechazaCopia(c,datos.get(2),datos.get(3));
+        }));
+    }
+
+    @Test void ventaSinArticulosNoDesplazaLaCopiaCompleta() throws Exception {
+        g.configurar(Frecuencia.CIERRE,7,carpeta,null);
+        g.programar(false,true);
+        var protegida = g.panel().protegida();
+        sql("DELETE FROM detalle_ventas");
+        for(int i=0;i<9;i++) {
+            nuevo();
+            g.programar(false,true);
+        }
+        var panel=aLas(12).consultar();
+        assertEquals(protegida,panel.protegida());
+        assertTrue(Files.exists(protegida));
+        assertEquals(8,panel.copias().size());
+        assertTrue(panel.aviso().contains("advertencias"));
+        var ultima=panel.copias().get(0);
+        assertFalse(panel.bloqueada(ultima));
+        g.recuperar(g.revisar(ultima.local()));
+        assertEquals("0",leer("SELECT count(*) FROM detalle_ventas"));
+    }
     @TestFactory Stream<DynamicTest> cantidadesInvalidas() {
         return Stream.of("0", "-1", "1.25", "2147483648", "'texto'", "NULL").map(valor ->
                 DynamicTest.dynamicTest("cantidad " + valor, () -> rechazaCopia(candidata(
@@ -331,7 +430,7 @@ class GestorRespaldosTest {
         // Simular una revisión ya confirmada, con huellas y recuentos correctos,
         // para exigir el mismo control sobre el temporal que se va a trasladar.
         Revision actual = g.revisar(g.manual(carpeta.resolve("actual-" + UUID.randomUUID())).local());
-        var revision = new Revision(copia.local(), copia.hash(), actual.huellaActual(), actual.actual(), copia.totales());
+        var revision = new Revision(copia.local(), copia.hash(), actual.huellaActual(), actual.actual(), copia.totales(), "");
         var definitivo = assertThrows(SQLException.class, () -> g.recuperar(revision));
         assertEquals(error.getMessage(), definitivo.getMessage());
         assertArrayEquals(activa, Files.readAllBytes(archivo));
@@ -459,6 +558,7 @@ class GestorRespaldosTest {
 
     @Test void pagosEnCentavosQueCoincidenConElTotal() throws Exception {
         var copia = candidata("UPDATE ventas SET monto_total=0.30,monto_recibido=0.30",
+                "UPDATE detalle_ventas SET precio_unitario=0.30",
                 "UPDATE pagos_cuenta_corriente SET monto_pagado=0.10",
                 "INSERT INTO pagos_cuenta_corriente(venta_id,fecha,monto_pagado) VALUES(1,'2026-12-22',0.20)");
         g.recuperar(g.revisar(copia.local()));
