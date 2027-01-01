@@ -22,6 +22,30 @@ import static org.junit.jupiter.api.Assertions.*;
 @ExtendWith(EntornoFX.class)
 class RespaldosFXTest {
     @TempDir Path raiz;
+    @Test void historialDistingueArchivoIntegroDeRecuperacionBloqueada() throws Exception {
+        try (var db = DatabaseConnection.abrir(raiz.resolve("multigrafica.db"), true);
+             var st = db.obtener().createStatement()) {
+            var g = gestor();
+            st.executeUpdate("INSERT INTO clientes(nombre_empresa) VALUES('Ejemplo')");
+            st.executeUpdate("INSERT INTO ventas(cliente_id,fecha,monto_total,monto_recibido) VALUES(1,'2026-12-20',100000,60000)");
+            g.programar(true,false);
+            st.executeUpdate("INSERT INTO pagos_cuenta_corriente(venta_id,fecha,monto_pagado) VALUES(1,'2026-12-20',80000)");
+            g.programar(false,true);
+            var loader = new javafx.fxml.FXMLLoader(getClass().getResource("/com/alvear/multigraficaalvear/views/RespaldosView.fxml"));
+            loader.load();
+            RespaldosController controller = loader.getController();
+            controller.mostrar(gestor().consultar());
+            var vista = loader.getNamespace();
+            var sello = (Label) vista.get("sello");
+            var revisar = (Button) vista.get("btnRevisar");
+            assertEquals("Bloqueada", sello.getText());
+            assertTrue(revisar.isDisabled());
+            assertTrue(((Label) vista.get("estado")).getText().contains("venta #1"));
+            ((ListView<?>) vista.get("listaCopias")).getSelectionModel().select(1);
+            assertEquals("Protegida", sello.getText());
+            assertFalse(revisar.isDisabled());
+        }
+    }
 
     private GestorRespaldos gestor() throws Exception {
         return new GestorRespaldos(raiz, "1.1.0", false);

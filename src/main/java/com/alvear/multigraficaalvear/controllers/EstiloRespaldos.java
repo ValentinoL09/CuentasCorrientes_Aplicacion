@@ -72,7 +72,7 @@ final class EstiloRespaldos {
         return texto;
     }
 
-    static ListCell<Copia> celda() {
+    static ListCell<Copia> celda(java.util.function.Supplier<Panel> historial) {
         return new ListCell<>() {
             @Override protected void updateItem(Copia c, boolean vacia) {
                 super.updateItem(c, vacia);
@@ -86,8 +86,9 @@ final class EstiloRespaldos {
                     case PREVIA -> baldosa("escudo", "azul");
                     case IMPORTADA -> baldosa("abrir", "lila");
                 };
-                boolean sana = c.error().isEmpty();
-                String detalle = c.tipo() + (!sana ? " · Revisar" : c.tipo()==Tipo.IMPORTADA ? "" :
+                var panel = historial.get();
+                boolean sana = c.error().isEmpty() && !panel.bloqueada(c);
+                String detalle = c.tipo() + (!sana ? " · Revisar" : panel.protegida(c) ? " · Protegida" : c.tipo()==Tipo.IMPORTADA ? "" :
                         c.pendiente() ? " · Pendiente" : c.enviada() ? " · PC y pendrive" : c.tipo()==Tipo.MANUAL ? " · Un archivo" : " · Solo PC");
                 var fila = new HBox(12, dibujo, doble(fecha(c.fecha()), detalle),
                         icono(sana && !c.pendiente() ? "ok" : "aviso"), icono("siguiente"));

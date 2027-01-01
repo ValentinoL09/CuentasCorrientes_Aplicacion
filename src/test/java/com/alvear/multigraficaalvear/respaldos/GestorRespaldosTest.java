@@ -9,10 +9,59 @@ import java.io.IOException;
 import java.sql.*;
 import java.time.*;
 import java.util.*;
+import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.*;
 import static com.alvear.multigraficaalvear.respaldos.GestorRespaldos.*;
 
 class GestorRespaldosTest {
+    @TestFactory Stream<DynamicTest> cantidadesInvalidas() {
+        return Stream.of("0", "-1", "1.25", "2147483648", "'texto'", "NULL").map(valor ->
+                DynamicTest.dynamicTest("cantidad " + valor, () -> rechazaCopia(candidata(
+                        "CREATE TABLE detalles AS SELECT * FROM detalle_ventas",
+                        "DROP TABLE detalle_ventas", "ALTER TABLE detalles RENAME TO detalle_ventas",
+                        "UPDATE detalle_ventas SET cantidad=" + valor), "cantidad", "detalle #1", "venta #1")));
+    }
+
+    @Test void conservaLaUltimaAptaConSiete() throws Exception { comprobarRotacion(7); }
+    @Test void conservaLaUltimaAptaConQuince() throws Exception { comprobarRotacion(15); }
+    @Test void conservaLaUltimaAptaConTreinta() throws Exception { comprobarRotacion(30); }
+
+    @Test void sinAutomaticaAptaSuspendeLaLimpiezaYLoInforma() throws Exception {
+        g.configurar(Frecuencia.CIERRE,7,carpeta,null);
+        sql("UPDATE detalle_ventas SET cantidad=-1");
+        for (int i=0;i<9;i++) {
+            nuevo();
+            g.programar(false,true);
+        }
+        var historial = aLas(10).consultar();
+        assertEquals(9,historial.copias().size());
+        assertNull(historial.protegida());
+        assertTrue(historial.aviso().contains("No hay una automática apta"));
+        assertTrue(historial.copias().stream().allMatch(historial::bloqueada));
+    }
+
+    private void comprobarRotacion(int limite) throws Exception {
+        g.configurar(Frecuencia.CIERRE,limite,carpeta,null);
+        g.programar(false,true);
+        var sana=g.panel().copias().get(0);
+        sql("UPDATE pagos_cuenta_corriente SET monto_pagado=80");
+        for(int i=1;i<=limite+2;i++) {
+            nuevo();
+            g=aLas(i);
+            g.programar(false,true);
+        }
+        assertTrue(Files.exists(sana.local()));
+        assertEquals(limite+1,g.panel().copias().size());
+        assertEquals(sana.local(),g.panel().protegida());
+        assertTrue(g.panel().aviso().contains("recuperación"));
+        g.recuperar(g.revisar(sana.local()));
+        assertEquals("40.25",leer("SELECT monto_pagado FROM pagos_cuenta_corriente"));
+        nuevo();
+        g.programar(false,true);
+        assertFalse(Files.exists(sana.local()));
+        assertEquals(limite,g.panel().copias().stream().filter(c->c.tipo()==Tipo.AUTOMATICA).count());
+        assertTrue(g.panel().aviso().isEmpty());
+    }
     @TempDir Path raiz;
     Path archivo, carpeta, usb;
     Connection db;
@@ -362,7 +411,7 @@ class GestorRespaldosTest {
         g.programar(false, false);
         var panel = g.panel();
         assertEquals(1, panel.copias().stream().filter(c -> c.tipo() == Tipo.AUTOMATICA).count());
-        assertTrue(panel.aviso().isEmpty());
+        assertTrue(panel.aviso().contains("No hay una automática apta"));
         assertThrows(SQLException.class, () -> g.revisar(manual.local()));
         var previa = g.recuperar(g.revisar(sana.local()));
         assertEquals("40.25", leer("SELECT monto_pagado FROM pagos_cuenta_corriente"));

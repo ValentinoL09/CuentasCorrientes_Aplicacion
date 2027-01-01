@@ -101,6 +101,10 @@ Desde el menú principal, entrá en **Respaldar datos**.
 - **Abrir copia** incorpora una copia externa al historial. **Verificar copia** comprueba el archivo seleccionado sin reemplazar los datos de trabajo.
 - **Revisar recuperación** compara los recuentos de clientes, ventas, pagos y servicios. Para inspeccionar los datos sin restaurarlos, elegí **Cancelar**.
 
+El historial distingue la integridad del archivo de la posibilidad de recuperar los datos. **Sin revisar** indica que falta evaluar los datos en esta sesión. Seleccioná **Verificar copia** para actualizar el diagnóstico. Si aparece **Bloqueada**, leé el motivo en la ficha y conservá el archivo. Por ejemplo, una cantidad nula, fraccionaria, fuera de rango o menor que uno bloquea la recuperación. La validación se repite antes de reemplazar los datos.
+
+**Protegida** identifica la automática más reciente que pasó ambos controles. Si queda fuera de las 7, 15 o 30 automáticas locales que se conservan, se guarda además del límite. Si ninguna pasa los controles, la limpieza se suspende. Revisá el espacio disponible y los datos de origen. Las manuales y los envíos pendientes siguen fuera de la limpieza.
+
 **Confirmar una recuperación reemplaza los datos actuales.** Los movimientos posteriores a la copia dejarán de aparecer. El sistema guarda una copia **Antes de recuperar**. Antes de una recuperación real, conservá además un respaldo independiente y cerrá otras instancias del programa.
 
 ## Actualizaciones para Windows

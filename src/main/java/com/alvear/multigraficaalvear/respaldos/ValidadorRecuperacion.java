@@ -75,9 +75,15 @@ final class ValidadorRecuperacion {
     }
 
     private static void validarPrecios(Statement st) throws SQLException {
-        try (var detalles = st.executeQuery("SELECT id, precio_unitario FROM detalle_ventas")) {
+        try (var detalles = st.executeQuery("SELECT id, venta_id, cantidad, precio_unitario FROM detalle_ventas")) {
             while (detalles.next()) {
                 String detalle = "detalle #" + detalles.getLong("id");
+                Object cantidad = detalles.getObject("cantidad");
+                if (!(cantidad instanceof Number numero) || numero.doubleValue() < 1
+                        || numero.doubleValue() != numero.intValue()) {
+                    throw new SQLException("La cantidad del " + detalle + " de la venta #"
+                            + detalles.getLong("venta_id") + " debe ser un entero positivo hasta 2.147.483.647.");
+                }
                 importe(detalles.getObject("precio_unitario"), "precio unitario", detalle);
             }
         }

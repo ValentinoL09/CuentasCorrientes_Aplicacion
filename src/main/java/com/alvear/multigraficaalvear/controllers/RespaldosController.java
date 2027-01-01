@@ -41,7 +41,7 @@ public class RespaldosController {
         tipo.getSelectionModel().selectFirst();
         selector(tipo);
         tipo.setOnAction(e -> filtrar(seleccion()));
-        listaCopias.setCellFactory(v -> celda());
+        listaCopias.setCellFactory(v -> celda(() -> panel));
         listaCopias.getSelectionModel().selectedItemProperty().addListener((o,a,c) -> detallar(c));
         btnAbrir.setGraphic(icono("abrir"));
         btnConfigurar.setGraphic(icono("ajustes"));
@@ -78,7 +78,7 @@ public class RespaldosController {
 
     private Copia seleccion() { return listaCopias.getSelectionModel().getSelectedItem(); }
 
-    private void mostrar(Panel p) {
+    void mostrar(Panel p) {
         panel = p;
         var op = p.opciones();
         String texto = op.frecuencia() + (op.frecuencia()==Frecuencia.MANUAL ? "" :
@@ -94,6 +94,7 @@ public class RespaldosController {
         var lista = panel.copias().stream().filter(c -> tipo.getSelectionModel().getSelectedIndex()==0 ||
                 c.tipo().toString().equals(tipo.getValue())).toList();
         listaCopias.getItems().setAll(lista);
+        listaCopias.refresh();
         Copia elegida = preferida == null ? null : lista.stream()
                 .filter(c -> c.local().equals(preferida.local())).findFirst().orElse(null);
         if (elegida != null) listaCopias.getSelectionModel().select(elegida);
@@ -119,7 +120,10 @@ public class RespaldosController {
             case ACTUALIZACION -> "Antes de actualizar";
             case IMPORTADA -> "Copia importada";
         });
-        sello(sello, ok, ok ? "Verificada" : "Revisar");
+        boolean bloqueada = panel.bloqueada(c);
+        String resultado = !ok ? "Revisar archivo" : bloqueada ? "Bloqueada" :
+                panel.protegida(c) ? "Protegida" : panel.revisiones().containsKey(c.local()) ? "Apta" : "Sin revisar";
+        sello(sello, ok && !bloqueada && panel.revisiones().containsKey(c.local()), resultado);
         sello.setTooltip(new Tooltip(ok ? "Estado de la última verificación. Al recuperar, se vuelve a comprobar." : c.error()));
         nombre.setText(c.local().getFileName().toString());
         nombre.setTooltip(new Tooltip(c.local().toString()));
@@ -128,7 +132,7 @@ public class RespaldosController {
                 metrica("Ventas",n.ventas(),true),metrica("Pagos",n.pagos(),true));
         String ubicacion = c.tipo()==Tipo.IMPORTADA ? "Archivo original" :
                 c.tipo()==Tipo.MANUAL ? "Carpeta elegida" : "Esta computadora";
-        ubicaciones.getChildren().setAll(ubicacion("pc",ubicacion,c.local(),ok,ok ? "Verificada" : "Revisar"));
+        ubicaciones.getChildren().setAll(ubicacion("pc",ubicacion,c.local(),ok,ok ? "Archivo íntegro" : "Revisar"));
         String nota = c.error();
         if (c.usb()!=null) {
             boolean conectado = panel.conectado() && c.identidad().equals(panel.opciones().identidad());
@@ -141,9 +145,16 @@ public class RespaldosController {
         } else if (ok && panel.opciones().usb()==null) {
             nota = "Podés agregar un pendrive desde Configurar para las próximas copias.";
         }
+        if (ok) {
+            String detalle = bloqueada ? "Recuperación bloqueada. " + panel.revisiones().get(c.local()) :
+                    panel.protegida(c) ? "Última automática apta. La limpieza la conserva." :
+                    panel.revisiones().containsKey(c.local()) ? "Apta para recuperar. Se comprobará otra vez al confirmar." :
+                    "Usá «Verificar copia» para revisar los datos.";
+            nota = nota.isEmpty() ? detalle : detalle + "\n" + nota;
+        }
         estado.setText(nota);
         estado.setManaged(!nota.isEmpty());
-        btnRevisar.setDisable(!ok);
+        btnRevisar.setDisable(!ok || bloqueada);
     }
 
     private void avisar(String texto, boolean problema) {
@@ -159,7 +170,12 @@ public class RespaldosController {
         tipo.getSelectionModel().selectFirst();
         filtrar(c);
         listaCopias.scrollTo(c);
-        avisar(texto, false);
+        informar(c, texto);
+    }
+
+    private void informar(Copia c, String texto) {
+        if (panel.bloqueada(c)) avisar("Recuperación bloqueada. " + panel.revisiones().get(c.local()), true);
+        else avisar(texto, false);
     }
 
     private FileChooser elegir(String titulo) {
@@ -201,7 +217,7 @@ public class RespaldosController {
         var c = seleccion();
         if (c != null) ejecutar(g -> g.verificarCopia(c.local()), r -> {
             boolean externo = r.enviada() && panel.conectado() && r.identidad().equals(panel.opciones().identidad()) && r.usb().getParent().equals(panel.opciones().usb());
-            avisar(externo ? "Las dos copias pasaron la verificación." : "El archivo seleccionado pasó la verificación.",false);
+            informar(r, externo ? "Las dos copias pasaron la verificación." : "El archivo y sus datos pasaron la verificación.");
         });
     }
 
