@@ -7,7 +7,7 @@ import java.sql.*;
 import java.util.*;
 
 /** Comprueba una instantánea independiente. Abre el respaldo en modo de solo lectura. */
-final class Comprobacion {
+public final class Comprobacion {
     private Comprobacion() {}
 
     static final List<String> TABLAS = List.of("clientes", "tipos_venta", "servicios", "ventas",
@@ -74,6 +74,22 @@ final class Comprobacion {
     }
 
     static void esquema(Statement st, boolean prueba, boolean antiguo) throws SQLException {
+        esquema(st, prueba ? Entorno.CASA : Entorno.NORMAL, antiguo);
+    }
+
+    public enum Entorno { NORMAL, CASA, DEMO_WEB }
+
+    /** Admite los mismos campos históricos y advertencias que la recuperación. */
+    public static void validarActualizacion(Path copia, Entorno entorno) throws Exception {
+        archivo(copia);
+        try (var db = abrir(copia, true); var st = db.createStatement()) {
+            esquema(st, entorno, true);
+            verificar(st);
+            ValidadorRecuperacion.validar(st);
+        }
+    }
+
+    private static void esquema(Statement st, Entorno entorno, boolean antiguo) throws SQLException {
         st.execute("PRAGMA trusted_schema=OFF");
         Set<String> tablas = new HashSet<>();
         try (var r = st.executeQuery("SELECT name,type,sql FROM sqlite_master WHERE type IN ('table','view','trigger')")) {
@@ -85,11 +101,13 @@ final class Comprobacion {
                 if (!n.startsWith("sqlite_")) tablas.add(n);
             }
         }
+        boolean prueba = entorno != Entorno.NORMAL;
         if (tablas.remove("prueba_internet") != prueba)
             throw new SQLException("No se pueden mezclar los datos del negocio y los de prueba.");
         if (prueba) try (var r=st.executeQuery("SELECT id FROM prueba_internet")) {
-            if (!r.next() || !"ensayo-casa".equals(r.getString(1)) || r.next())
-                throw new SQLException("La copia no corresponde a la prueba en casa.");
+            String marca = entorno == Entorno.CASA ? "ensayo-casa" : "demo-04";
+            if (!r.next() || !marca.equals(r.getString(1)) || r.next())
+                throw new SQLException("La copia no corresponde a esta instalación de prueba.");
         }
         if (!tablas.equals(Set.copyOf(TABLAS))) throw new SQLException("Las tablas no corresponden a esta versión.");
         for (String tabla:TABLAS) {

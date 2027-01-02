@@ -1,5 +1,7 @@
 package com.alvear.multigraficaalvear.actualizacion;
 
+import com.alvear.multigraficaalvear.respaldos.Comprobacion;
+import com.alvear.multigraficaalvear.respaldos.Comprobacion.Entorno;
 import java.io.*;
 import java.net.*;
 import java.nio.file.*;
@@ -16,6 +18,7 @@ public final class Actualizador {
             "objects.githubusercontent.com","github-releases.githubusercontent.com");
     private static volatile boolean reinicio;
     private final Canal canal;
+    private Publicacion comprobada;
     private final Path raiz;
 
     public record Oferta(Publicacion datos, byte[] ficha) {
@@ -25,6 +28,13 @@ public final class Actualizador {
 
     public static final class FalloRespaldo extends IOException {
         FalloRespaldo(Exception e) { super("No se pudo verificar el respaldo.", e); }
+    }
+
+    public static String detalleRespaldo(Exception fallo) {
+        Throwable causa = fallo.getCause();
+        if (causa instanceof java.sql.SQLException && causa.getMessage() != null)
+            return causa.getMessage();
+        return "Revisá que la base esté disponible y que haya espacio y permisos para guardar la copia.";
     }
 
     public Actualizador(Path raiz, Canal canal) {
@@ -37,10 +47,12 @@ public final class Actualizador {
         if (config == null) return null;
         if (!config.version().equals(System.getProperty("mg.version")))
             throw new IOException("Usá Iniciar.cmd desde la carpeta completa.");
+        var servicio = new Actualizador(Path.of("."), config);
+        if (enPrueba()) servicio.protegerInicio();
         if (config.pruebaWeb() || enCasa()) BaseDePrueba.abrir(Path.of("."));
         if (!Files.isRegularFile(Path.of("multigrafica.db")) || Files.size(Path.of("multigrafica.db")) == 0)
             throw new IOException("Usá Iniciar.cmd desde la carpeta completa.");
-        return new Actualizador(Path.of("."), config);
+        return servicio;
     }
 
     public static boolean enCasa() { return Files.isRegularFile(BaseDePrueba.CASA); }
@@ -131,12 +143,7 @@ public final class Actualizador {
             progreso.accept(74);
             proxima.comprobar(tmp);
             progreso.accept(82);
-            Path copia;
-            try {
-                copia = Respaldo.crear(raiz.resolve("multigrafica.db"), respaldos(), version());
-            } catch (Exception e) {
-                throw new FalloRespaldo(e);
-            }
+            Path copia = respaldar(version());
             progreso.accept(94);
             Files.move(tmp, raiz.resolve(proxima.destino()), ATOMIC_MOVE, REPLACE_EXISTING);
             var ficha = Files.createTempFile(carpeta, "ficha-", ".part");
@@ -153,12 +160,35 @@ public final class Actualizador {
         }
     }
 
+    private Path respaldar(String origen) throws FalloRespaldo {
+        try {
+            boolean casa = Files.isRegularFile(raiz.resolve(BaseDePrueba.CASA));
+            Entorno entorno = casa ? Entorno.CASA : pruebaWeb() ? Entorno.DEMO_WEB : Entorno.NORMAL;
+            return Respaldo.crear(raiz.resolve("multigrafica.db"), respaldos(), origen,
+                    copia -> Comprobacion.validarActualizacion(copia, entorno));
+        } catch (Exception e) {
+            throw new FalloRespaldo(e);
+        }
+    }
+
+    // Las versiones anteriores solo verificaban la integridad física de su copia.
+    // Se ejecuta antes de abrir la base en modo escritura o migrar sus tablas.
+    void protegerInicio() throws Exception {
+        comprobada = null;
+        var anterior = leer(raiz.resolve(ACTUAL), canal);
+        var nueva = leer(raiz.resolve(PENDIENTE), canal);
+        if (!nueva.version().equals(version()) || !nueva.posteriorA(anterior.version()))
+            throw new IOException("La actualización pendiente no corresponde a esta instalación.");
+        respaldar(anterior.version());
+        comprobada = nueva;
+    }
+
     /** Punto de confirmación después de cargar la base y mostrar el menú nuevo. */
     public void confirmarInicio() throws Exception {
         if (!enPrueba()) return;
         Path siguiente = raiz.resolve(PENDIENTE);
         var p = leer(siguiente, canal);
-        if (!p.version().equals(version())) throw new IOException("La versión de prueba no coincide.");
+        if (!p.equals(comprobada)) throw new IOException("La actualización no pasó el control de inicio.");
         Files.move(siguiente, raiz.resolve(ACTUAL), ATOMIC_MOVE, REPLACE_EXISTING);
     }
 }

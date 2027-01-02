@@ -119,4 +119,8 @@ Que una copia figure como **Apta** indica que superó los controles disponibles.
 
 En una instalación empaquetada, el panel **Actualizaciones** permite consultar una versión, posponerla o instalarla. Si hay formularios pendientes, volvé a completarlos antes de reiniciar. **Actualizar resumen** vuelve a consultar las ventas y las deudas del menú.
 
+Antes de instalar, reservá espacio para el programa y dos copias de la base. La versión que descarga la actualización hace la primera. Al arrancar por primera vez, la versión nueva hace otra antes de adaptar la base. Ambas quedan en `respaldos` con la versión de origen. Los arranques normales no repiten este paso.
+
+Si aparece **No se pudo verificar el respaldo**, elegí **Ver detalles**. Si el mensaje menciona una venta o un pago, anotá el número y revisá el movimiento con los comprobantes. Si indica un problema de acceso, revisá el espacio y los permisos de la carpeta. Conservá las copias existentes. Si el aviso aparece al reiniciar, aceptalo para volver a la versión anterior. El programa no restaura la base automáticamente.
+
 La demo por Internet usa un canal de prueba independiente y crea datos ficticios en la PC. Si recibiste el ZIP de esa demo, extraelo en una carpeta nueva, consultá `LEEME.txt` y abrí `Iniciar.cmd`. La [guía de distribución](../distribucion/README.md) explica las diferencias entre la demo y el canal estable.

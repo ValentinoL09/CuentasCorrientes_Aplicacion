@@ -163,6 +163,33 @@ class ActualizacionesFXTest {
         sinInstalacion();
     }
 
+    @Test void elPanelExplicaElBloqueoSinReiniciar() throws Exception {
+        preparar(List::of);
+        var programa = Files.createDirectory(raiz.resolve("programa"));
+        var actual = Files.writeString(programa.resolve(Publicacion.archivo("1.0.0")), "original");
+        var ficha = FichaDemo.firmar(actual, "1.0.0", claves);
+        Files.write(programa.resolve("actual.mg"), ficha);
+        anunciar("1.0.3");
+        try (var db = java.sql.DriverManager.getConnection("jdbc:sqlite:" + raiz.resolve("multigrafica.db"));
+             var st = db.createStatement()) {
+            com.alvear.multigraficaalvear.config.DatabaseInitializer.initializeDatabase(db);
+            st.execute("INSERT INTO ventas(monto_total,monto_recibido,fecha) VALUES(100000,80000,'2026-12-28')");
+            st.execute("INSERT INTO pagos_cuenta_corriente(venta_id,monto_pagado,fecha) VALUES(1,110000,'2026-12-29')");
+        }
+        acceso.fire();
+        esperar("instalarVersion");
+        pulsar("instalarVersion");
+        esperar("revisarVersion");
+        etiqueta("estadoActualizacion", "No se pudo verificar el respaldo");
+        pulsar("detalleRespaldo");
+        assertTrue(assertInstanceOf(Label.class,marco.lookup("#motivoRespaldo")).getText().contains("venta #1"));
+        assertArrayEquals(ficha,Files.readAllBytes(programa.resolve("actual.mg")));
+        assertFalse(Files.exists(programa.resolve("pendiente.mg")));
+        assertEquals(0,Actualizador.codigoSalida());
+        pulsar("volverActualizaciones");
+        assertFalse(marco.getCenter().isDisabled());
+    }
+
     @Test void unPaqueteDistintoAlAnunciadoNoReiniciaNiDejaDescargasParciales() throws Exception {
         preparar(List::of);
         var programa = Files.createDirectory(raiz.resolve("programa"));

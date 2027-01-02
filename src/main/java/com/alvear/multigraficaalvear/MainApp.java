@@ -57,6 +57,13 @@ public class MainApp extends Application {
         } catch (Exception e) {
             e.printStackTrace();
             if (Actualizador.enPrueba()) {
+                if (e instanceof Actualizador.FalloRespaldo) {
+                    var aviso = new Alert(Alert.AlertType.ERROR);
+                    aviso.setTitle("Actualización detenida");
+                    aviso.setHeaderText("No se pudo verificar el respaldo. Se volverá a la versión anterior.");
+                    aviso.setContentText(Actualizador.detalleRespaldo(e));
+                    aviso.showAndWait();
+                }
                 ventana.hide();
                 javafx.application.Platform.exit();
                 return;
