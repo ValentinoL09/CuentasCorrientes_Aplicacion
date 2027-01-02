@@ -1,30 +1,30 @@
 # Historial del sistema de cuentas corrientes
 
-Las versiones publicadas tienen un enlace a su entrega en GitHub. La sección en preparación describe lo que se está probando para la próxima actualización.
+Cada número de versión enlaza a su publicación en GitHub.
 
-## 1.2.0 — En preparación
+## Versiones publicadas
 
-### Gestión diaria
+### [1.2.0](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/releases/tag/v1.2.0) — Estabilidad, integridad de datos y mejoras de gestión
+
+#### Gestión diaria
 
 - **Clientes.** Al crear o editar una ficha podés revisar coincidencias y distinguir clientes con el mismo nombre sin mezclar sus saldos.
 - **Servicios.** Buscá por número con o sin `#`. Al ajustar precios en lote, revisá qué servicios quedaron fuera del filtro y elegí si querés incluirlos. El detalle de los últimos cambios muestra los importes anteriores y nuevos.
 - **Caja diaria.** Buscá una venta por número exacto y combiná esa búsqueda con los filtros de movimientos. Al cambiar de período se limpian los filtros.
 - **Cuentas corrientes.** Si corregís un pago y la venta queda saldada, se descarta solo el borrador de esa venta. Los demás quedan disponibles durante la sesión.
 
-### Respaldos y actualizaciones
+#### Respaldos y actualizaciones
 
 - La limpieza automática protege la última copia que superó los controles de recuperación. Antes de restaurar, el sistema revisa las relaciones entre registros, las fechas, los importes, las cantidades y los subtotales.
 - La nueva versión comprueba una copia antes de adaptar la base, incluso al llegar desde un actualizador anterior. Si falla el control, el iniciador mantiene la versión previa.
 - La revisión de datos explica qué impide completar una actualización. Una reversión del programa conserva la base en uso.
 
-### Desarrollo y pruebas
+#### Desarrollo y pruebas
 
 - Se separaron las reglas de negocio de los controladores de JavaFX y se centralizó la creación de sus dependencias. La aplicación puede recuperar una conexión cerrada entre operaciones sin repetir una escritura ya iniciada.
 - Se incorporaron pruebas de interfaz, controles de arquitectura y mínimos de cobertura con JaCoCo. La [guía de desarrollo](docs/desarrollo.md) explica cómo ejecutarlos.
 
 [Notas completas de la 1.2.0](distribucion/1.2.0.md) · [Guía de uso](docs/uso.md)
-
-## Versiones publicadas
 
 ### [1.1.0](https://github.com/ValentinoL09/CuentasCorrientes_Aplicacion/releases/tag/v1.1.0) — Respaldos y recuperación
 
