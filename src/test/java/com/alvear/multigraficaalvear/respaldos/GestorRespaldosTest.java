@@ -14,6 +14,20 @@ import static org.junit.jupiter.api.Assertions.*;
 import static com.alvear.multigraficaalvear.respaldos.GestorRespaldos.*;
 
 class GestorRespaldosTest {
+    @Test void conservaTipoHistoricoYVinculoAlRecuperar() throws Exception {
+        sql("INSERT INTO tipos_venta(id,nombre) VALUES(42,'Mostrador')");
+        sql("UPDATE ventas SET tipo_venta_id=42 WHERE id=1");
+        var respaldo = crear();
+        sql("UPDATE ventas SET tipo_venta_id=NULL");
+        sql("DELETE FROM tipos_venta");
+        var anterior = g.recuperar(g.revisar(respaldo.local()));
+        assertEquals("Mostrador", leer("SELECT t.nombre FROM ventas v JOIN tipos_venta t ON t.id=v.tipo_venta_id WHERE v.id=1"));
+        assertEquals("42", leer("SELECT tipo_venta_id FROM ventas WHERE id=1"));
+        g.recuperar(g.revisar(anterior.local()));
+        assertNull(leer("SELECT tipo_venta_id FROM ventas WHERE id=1"));
+        assertEquals("0", leer("SELECT count(*) FROM tipos_venta"));
+    }
+
     @Test void bloqueaUnaDiferenciaInclusoSiElPrecioTieneTresDecimales() throws Exception {
         rechazaCopia(candidata("UPDATE detalle_ventas SET cantidad=2,precio_unitario=50.125",
                 "UPDATE ventas SET monto_total=100.27"),"venta #1");

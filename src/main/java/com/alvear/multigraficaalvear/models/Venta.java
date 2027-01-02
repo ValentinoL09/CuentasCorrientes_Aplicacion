@@ -59,10 +59,6 @@ public class Venta {
         return cobro().saldo() / 100.0;
     }
 
-    public double recibidoConCambio(double anterior, double nuevo) {
-        return cobroConCambio(anterior, nuevo).recibido() / 100.0;
-    }
-
     // Para un abono nuevo el importe anterior es cero.
     public CobroVenta cobroConCambio(double anterior, double nuevo) {
         long importe = Importes.validar(nuevo);

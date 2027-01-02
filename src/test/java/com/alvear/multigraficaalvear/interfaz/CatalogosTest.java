@@ -25,6 +25,35 @@ class CatalogosTest {
     @TempDir Path carpeta;
     private DatabaseConnection base;
     private Menu menu;
+    @Test void ordenClientesMantieneRotulosYDimensiones() throws Exception {
+        abrir("btnClientes", () -> comprobarSelector("orden", 234, 5, 3, "Ordenar · Mayor deuda"));
+    }
+
+    @Test void ordenServiciosYCategoriaSonIndependientes() throws Exception {
+        abrir("btnServicios", () -> {
+            comprobarSelector("orden", 260, 7, 4, "Ordenar · Menor precio");
+            var categorias = (ComboBox<?>) menu.buscar("categoria");
+            comprobarSelector("categoria", 260, 7, categorias.getItems().indexOf("Vinilos"), "Vinilos");
+            assertEquals(4, ((ComboBox<?>) menu.buscar("orden")).getSelectionModel().getSelectedIndex());
+        });
+    }
+
+    private void comprobarSelector(String id, int ancho, int filas, int indice, String titulo) {
+        var combo = (ComboBox<?>) menu.buscar(id);
+        var skin = (javafx.scene.control.skin.ComboBoxListViewSkin<?>) combo.getSkin();
+        var popup = (ListView<?>) skin.getPopupContent();
+        assertEquals("listaOrden", popup.getId());
+        assertEquals(42, popup.getFixedCellSize());
+        assertEquals(ancho, popup.getMinWidth());
+        assertEquals(filas, combo.getVisibleRowCount());
+        assertTrue(popup.getStylesheets().stream().anyMatch(css -> css.endsWith("/cuentas.css")));
+        combo.getSelectionModel().select(indice);
+        combo.applyCss();
+        combo.layout();
+        assertEquals(titulo, combo.getTooltip().getText());
+        assertNotNull(combo.getButtonCell().getGraphic());
+    }
+
 
     @FunctionalInterface
     private interface Recorrido { void probar() throws Exception; }

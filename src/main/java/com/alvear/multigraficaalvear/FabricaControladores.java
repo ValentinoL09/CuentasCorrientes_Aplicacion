@@ -17,7 +17,6 @@ public final class FabricaControladores implements Callback<Class<?>, Object> {
     private final DetalleVentaDAO detalles;
     private final PagoDAO pagos;
     private final CajaDAO caja;
-    private final TipoVentaDAO tipos;
 
     public FabricaControladores(FuenteConexion fuente) {
         clientes = new ClienteDAO(fuente);
@@ -26,7 +25,6 @@ public final class FabricaControladores implements Callback<Class<?>, Object> {
         detalles = new DetalleVentaDAO(fuente);
         pagos = new PagoDAO(fuente);
         caja = new CajaDAO(fuente);
-        tipos = new TipoVentaDAO(fuente);
     }
 
     @Override public Object call(Class<?> tipo) {
@@ -38,8 +36,6 @@ public final class FabricaControladores implements Callback<Class<?>, Object> {
         if (tipo == CuentasCorrientesController.class) return new CuentasCorrientesController(clientes, pagos);
         if (tipo == CajaDiariaController.class) return new CajaDiariaController(new ServicioCaja(caja));
         if (tipo == RespaldosController.class) return new RespaldosController();
-        if (tipo == TiposVentaController.class) return new TiposVentaController(tipos);
-        if (tipo == LoginController.class) return new LoginController(this);
         throw new IllegalArgumentException("Vista sin controlador registrado: " + tipo.getName());
     }
 }

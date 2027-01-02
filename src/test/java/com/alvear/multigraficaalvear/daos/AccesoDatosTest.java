@@ -4,7 +4,6 @@ import com.alvear.multigraficaalvear.config.DatabaseConnection;
 import com.alvear.multigraficaalvear.config.FuenteConexion;
 import com.alvear.multigraficaalvear.models.DetalleVenta;
 import com.alvear.multigraficaalvear.models.Pago;
-import com.alvear.multigraficaalvear.models.TipoVenta;
 import com.alvear.multigraficaalvear.models.Venta;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -52,23 +51,6 @@ class AccesoDatosTest {
             assertEquals(5000, caja.consultar(hoy, hoy).cobrado());
             assertEquals(5000, ventas.resumenInicio().pendiente());
             assertEquals(2, pagos.obtenerPorVenta(1).size());
-        }
-    }
-
-    @Test void tiposDeVentaPropagaElErrorSiLaFilaYaNoExiste() throws Exception {
-        try (var base = DatabaseConnection.abrir(carpeta.resolve("tipos.db"), true)) {
-            var tipos = new TipoVentaDAO(base);
-            var tipo = new TipoVenta();
-            tipo.setNombre("Mostrador");
-            tipos.insertar(tipo);
-            base.obtener().close();
-            var guardado = tipos.obtenerTodos().get(0);
-            guardado.setNombre("Taller");
-            tipos.actualizar(guardado);
-            assertEquals("Taller", tipos.obtenerTodos().get(0).getNombre());
-            tipos.eliminar(guardado.getId());
-            assertThrows(SQLException.class, () -> tipos.eliminar(guardado.getId()));
-            assertThrows(SQLException.class, () -> tipos.actualizar(guardado));
         }
     }
 

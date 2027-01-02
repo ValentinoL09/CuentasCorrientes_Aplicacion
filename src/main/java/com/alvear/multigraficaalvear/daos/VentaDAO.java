@@ -108,23 +108,15 @@ public class VentaDAO {
     }
 
     public List<Venta> obtenerTodas() throws SQLException {
-        return consultar(null);
-    }
-
-    public List<Venta> obtenerPorCliente(int clienteId) throws SQLException {
-        return consultar(clienteId);
-    }
-
-    private List<Venta> consultar(Integer clienteId) throws SQLException {
         var connection = fuente.obtener();
         List<Venta> ventas = new ArrayList<>();
         // No ocultar ventas antiguas si ya se eliminó al cliente.
         String sql = """
                 SELECT v.*, COALESCE(c.nombre_empresa, 'Cliente eliminado #' || v.cliente_id, 'Sin cliente') AS nombre_cliente
                 FROM ventas v LEFT JOIN clientes c ON v.cliente_id = c.id
-                """ + (clienteId == null ? "" : "WHERE v.cliente_id = ? ") + "ORDER BY v.id DESC";
+                ORDER BY v.id DESC
+                """;
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            if (clienteId != null) stmt.setInt(1, clienteId);
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
                     Venta venta = new Venta(rs.getInt("id"), rs.getInt("cliente_id"), rs.getString("descripcion"),

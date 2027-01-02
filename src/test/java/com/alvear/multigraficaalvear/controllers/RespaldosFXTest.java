@@ -64,6 +64,10 @@ class RespaldosFXTest {
             RespaldosController controller = loader.getController();
             controller.mostrar(gestor().consultar());
             var vista = loader.getNamespace();
+            var filtro = (ComboBox<?>) vista.get("tipo");
+            var skin = (javafx.scene.control.skin.ComboBoxListViewSkin<?>) filtro.getSkin();
+            assertEquals(190, ((ListView<?>) skin.getPopupContent()).getMinWidth());
+            assertEquals("Todos los tipos", filtro.getValue());
             var sello = (Label) vista.get("sello");
             var revisar = (Button) vista.get("btnRevisar");
             assertEquals("Bloqueada", sello.getText());

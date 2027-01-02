@@ -4,7 +4,6 @@ import com.alvear.multigraficaalvear.respaldos.GestorRespaldos.*;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
-import javafx.scene.control.skin.ComboBoxListViewSkin;
 import javafx.scene.layout.*;
 import javafx.scene.shape.SVGPath;
 import java.nio.file.Path;
@@ -46,16 +45,13 @@ final class EstiloRespaldos {
     }
 
     static <T> void selector(ComboBox<T> combo) {
-        EstiloServicios.selector(combo, true);
         combo.setButtonCell(new ListCell<>() {
             @Override protected void updateItem(T dato, boolean vacia) {
                 super.updateItem(dato, vacia);
                 setText(vacia || dato == null ? "" : dato.toString());
             }
         });
-        var skin = (ComboBoxListViewSkin<?>) combo.getSkin();
-        var popup = (ListView<?>) skin.getPopupContent();
-        popup.setMinWidth(190);
+        SelectorCatalogo.lista(combo, Object::toString, 190, 7, 245);
     }
 
     static Node baldosa(String nombre, String color) {
