@@ -13,7 +13,8 @@
   <a href="#un-pago-mal-cargado">Caso de uso</a> ·
   <a href="#galería">Galería</a> ·
   <a href="#diseño-de-ventas">Diseño de ventas</a> ·
-  <a href="#probar-y-compilar">Probar en Windows</a>
+  <a href="#probar-y-compilar">Probar en Windows</a> ·
+  <a href="CHANGELOG.md">Historial de versiones</a>
 </p>
 
 ![Menú principal con accesos a ventas, cuentas, caja, clientes, servicios y respaldos. Hay tres clientes con saldo pendiente.](docs/capturas/inicio.png)
