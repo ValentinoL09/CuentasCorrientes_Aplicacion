@@ -268,9 +268,17 @@ final class PanelActualizaciones {
             Platform.exit();
         }, e -> {
             instalando = false;
-            if (e instanceof FalloRespaldo)
-                estado("No se pudo crear el respaldo", "Se detuvo la actualización. Revisá el espacio y los permisos de la carpeta de respaldos.", INFO);
-            else if (e instanceof GeneralSecurityException || e instanceof IllegalArgumentException)
+            if (e instanceof FalloRespaldo) {
+                estado("No se pudo verificar el respaldo",
+                        "Se detuvo la actualización. Podés seguir usando la versión actual.", INFO);
+                var detalle = texto(Actualizador.detalleRespaldo(e), "act-descripcion");
+                detalle.setId("motivoRespaldo");
+                var ver = boton("detalleRespaldo", "Ver detalles", "act-sec", () -> {
+                    cuerpo.getChildren().removeIf(n -> "detalleRespaldo".equals(n.getId()));
+                    cuerpo.getChildren().add(detalle);
+                });
+                cuerpo.getChildren().add(ver);
+            } else if (e instanceof GeneralSecurityException || e instanceof IllegalArgumentException)
                 estado("Archivo no verificado", "El paquete no coincide con la publicación firmada. Se conserva la versión actual.", INFO);
             else
                 estado("No se pudo actualizar", "La versión actual sigue disponible. Revisá " +

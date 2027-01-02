@@ -13,7 +13,7 @@ public class ProbarInternet {
             throw new IllegalStateException("Esta prueba solo admite el canal de Internet de la demo.");
         var app = Objects.requireNonNull(Actualizador.instalado());
         try (var db = DriverManager.getConnection("jdbc:sqlite:multigrafica.db"); var st = db.createStatement()) {
-            st.executeUpdate("INSERT INTO ventas(cliente_id, monto_total, monto_recibido) VALUES (1,32500,12000)");
+            st.executeUpdate("INSERT INTO ventas(cliente_id, monto_total, monto_recibido, fecha) VALUES (1,32500,12000,'2026-12-28')");
         }
         var oferta = app.buscar().orElseThrow();
         Path respaldo = app.preparar(oferta, p -> {});
