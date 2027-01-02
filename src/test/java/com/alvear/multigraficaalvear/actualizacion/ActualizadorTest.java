@@ -4,7 +4,6 @@ import com.alvear.multigraficaalvear.config.DatabaseInitializer;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import java.io.*;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.security.*;
 import java.sql.*;
@@ -46,16 +45,7 @@ class ActualizadorTest {
     }
 
     private byte[] firmar(Path archivo,String version) throws Exception {
-        byte[] texto = ("formato=Multigrafica-Windows-1\ncanal=demo\nesquema=1\nversion="+version
-                +"\nbytes="+Files.size(archivo)+"\nsha256="+Publicacion.sha256(archivo)
-                +"\ntitulo.1=Prueba\n").getBytes(StandardCharsets.UTF_8);
-        Signature f = Signature.getInstance("Ed25519");
-        f.initSign(par.getPrivate());
-        f.update(texto);
-        var contenido = new ByteArrayOutputStream();
-        contenido.write(f.sign());
-        contenido.write(texto);
-        return contenido.toByteArray();
+        return FichaDemo.firmar(archivo, version, par);
     }
 
     @Test void comparaNumerosYBloqueaRetrocesos() throws Exception {

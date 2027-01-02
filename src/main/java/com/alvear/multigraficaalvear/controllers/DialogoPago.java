@@ -1,5 +1,6 @@
 package com.alvear.multigraficaalvear.controllers;
 
+import com.alvear.multigraficaalvear.models.CuentaCliente;
 import com.alvear.multigraficaalvear.models.Pago;
 import com.alvear.multigraficaalvear.models.Venta;
 import com.alvear.multigraficaalvear.utils.FormatoUtil;

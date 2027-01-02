@@ -2,7 +2,6 @@ package com.alvear.multigraficaalvear;
 
 import com.alvear.multigraficaalvear.actualizacion.Actualizador;
 import com.alvear.multigraficaalvear.config.DatabaseConnection;
-import com.alvear.multigraficaalvear.config.DatabaseInitializer;
 import com.alvear.multigraficaalvear.controllers.MainDashboardController;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
@@ -13,17 +12,23 @@ import javafx.scene.text.Font;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 
+import java.nio.file.Path;
+import java.sql.SQLException;
+
 public class MainApp extends Application {
     private MainDashboardController menu;
+    private DatabaseConnection base;
+
     @Override
     public void start(Stage ventana) {
         try {
             Actualizador actualizador = Actualizador.instalado();
-            DatabaseInitializer.initializeDatabase();
+            base = DatabaseConnection.abrir(Path.of("multigrafica.db"), actualizador == null);
             for (String fuente : new String[]{"Inter_400Regular.ttf", "Inter_700Bold.ttf"}) {
                 Font.loadFont(MainApp.class.getResource("fonts/" + fuente).toExternalForm(), 13);
             }
             FXMLLoader loader = new FXMLLoader(MainApp.class.getResource("views/MainDashboardView.fxml"));
+            loader.setControllerFactory(new FabricaControladores(base));
             var pantalla = Screen.getPrimary().getVisualBounds();
             Scene scene = new Scene(loader.load(), Math.min(1280, pantalla.getWidth() - 24),
                     Math.min(820, pantalla.getHeight() - 56));
@@ -58,15 +63,24 @@ public class MainApp extends Application {
             }
             new Alert(Alert.AlertType.ERROR,
                     "No se pudo iniciar Multigráfica Alvear. Verificá la instalación y el acceso a la base de datos.\n"
-                            + e.getMessage()).showAndWait();
+                            + (e instanceof SQLException ? "Cerrá el programa y revisá el archivo de datos." : e.getMessage())).showAndWait();
             javafx.application.Platform.exit();
         }
     }
 
     @Override
     public void stop() {
-        if (menu != null) menu.detener();
-        DatabaseConnection.getInstance().disconnect();
+        try {
+            if (menu != null) menu.detener();
+        } finally {
+            if (base != null) {
+                try {
+                    base.close();
+                } catch (SQLException fallo) {
+                    fallo.printStackTrace();
+                }
+            }
+        }
     }
 
     public static void main(String[] args) {

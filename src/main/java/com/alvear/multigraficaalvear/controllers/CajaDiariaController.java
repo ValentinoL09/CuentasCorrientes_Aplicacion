@@ -1,8 +1,13 @@
 package com.alvear.multigraficaalvear.controllers;
 
-import com.alvear.multigraficaalvear.daos.CajaDAO;
-import com.alvear.multigraficaalvear.daos.CajaDAO.*;
 import com.alvear.multigraficaalvear.actualizacion.Actualizador;
+import com.alvear.multigraficaalvear.caja.Cierre;
+import com.alvear.multigraficaalvear.caja.Cierre.Movimiento;
+import com.alvear.multigraficaalvear.caja.FiltroMovimientos;
+import com.alvear.multigraficaalvear.caja.FiltroMovimientos.Filtro;
+import com.alvear.multigraficaalvear.caja.PeriodoCaja;
+import com.alvear.multigraficaalvear.caja.PeriodoCaja.Opcion;
+import com.alvear.multigraficaalvear.caja.ServicioCaja;
 import com.alvear.multigraficaalvear.reportes.ReporteCajaPdf;
 import com.itextpdf.text.DocumentException;
 import javafx.css.PseudoClass;
@@ -17,7 +22,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.function.BiFunction;
@@ -36,36 +40,24 @@ public class CajaDiariaController {
     @FXML private TextField buscar;
 
     private static final PseudoClass ACTIVA = PseudoClass.getPseudoClass("activa");
-    private final CajaDAO caja = new CajaDAO();
-    private List<Fila> filas = List.of();
+    private final ServicioCaja caja;
+    private FiltroMovimientos indice = new FiltroMovimientos(List.of());
     private Filtro filtro = Filtro.TODOS;
-    private enum Periodo { HOY, AYER, SEMANA, MES, OTRO }
-    private enum Filtro { TODOS, VENTAS, COBROS, ANTERIORES }
+    private PeriodoCaja periodo;
 
     // Se conserva la selección al ir al menú. Los atajos relativos se resuelven al volver.
-    private static Periodo seleccion = Periodo.HOY;
-    private static LocalDate inicio, fin;
+    private static Opcion seleccion = Opcion.HOY;
+    private static PeriodoCaja ultimoPersonalizado;
     private static Path ultimaCarpetaPdf;
 
-    private record Fila(Movimiento movimiento, String indice) {
-        Fila(Movimiento m) {
-            this(m, "#" + m.venta().id() + "\n" + SelectorVenta.normal(m.venta().cliente())
-                    + "\n" + SelectorVenta.normal(m.venta().detalle()));
-        }
-
-        boolean coincide(String texto, Filtro filtro) {
-            return indice.contains(texto) && switch (filtro) {
-                case TODOS -> true;
-                case VENTAS -> movimiento.tipo() == Tipo.VENTA;
-                case COBROS -> movimiento.cobrado() > 0;
-                case ANTERIORES -> movimiento.tipo() == Tipo.ANTERIOR;
-            };
-        }
+    public CajaDiariaController(ServicioCaja caja) {
+        this.caja = caja;
     }
 
     @FXML private void initialize() {
-        EstiloCaja.tabla(movimientos, venta -> EstiloCaja.detalle(vista, venta, inicio, fin));
+        EstiloCaja.tabla(movimientos, venta -> EstiloCaja.detalle(vista, venta, periodo.inicio(), periodo.fin()));
         buscador.getChildren().add(0, EstiloVentas.trazo("buscar"));
+        buscar.setTooltip(new Tooltip("Usá 1 o #1 para la venta exacta. Para buscar por nombre o detalle, escribí texto."));
         buscar.focusedProperty().addListener((o, antes, ahora) ->
                 buscador.pseudoClassStateChanged(PseudoClass.getPseudoClass("activo"), ahora));
         buscar.textProperty().addListener((o, antes, ahora) -> filtrar());
@@ -74,10 +66,10 @@ public class CajaDiariaController {
             vista.pseudoClassStateChanged(PseudoClass.getPseudoClass("compacta"), chica);
             buscar.setPromptText(chica ? "Buscar movimientos" : "Cliente, detalle o n.º de venta");
         });
-        hoy.setOnAction(e -> elegir(Periodo.HOY));
-        ayer.setOnAction(e -> elegir(Periodo.AYER));
-        semana.setOnAction(e -> elegir(Periodo.SEMANA));
-        mes.setOnAction(e -> elegir(Periodo.MES));
+        hoy.setOnAction(e -> elegir(Opcion.HOY));
+        ayer.setOnAction(e -> elegir(Opcion.AYER));
+        semana.setOnAction(e -> elegir(Opcion.SEMANA));
+        mes.setOnAction(e -> elegir(Opcion.MES));
         todos.setOnAction(e -> cambiar(Filtro.TODOS));
         ventas.setOnAction(e -> cambiar(Filtro.VENTAS));
         cobros.setOnAction(e -> cambiar(Filtro.COBROS));
@@ -86,36 +78,30 @@ public class CajaDiariaController {
     }
 
     @FXML private void elegirPeriodo() {
-        EstiloCaja.periodo(vista, inicio, fin).ifPresent(r -> {
-            inicio = r.desde();
-            fin = r.hasta();
-            elegir(Periodo.OTRO);
+        EstiloCaja.periodo(vista, periodo).ifPresent(elegido -> {
+            ultimoPersonalizado = elegido;
+            elegir(Opcion.OTRO);
         });
     }
 
-    private void elegir(Periodo periodo) {
-        LocalDate dia = LocalDate.now();
-        switch (periodo) {
-            case HOY -> inicio = fin = dia;
-            case AYER -> inicio = fin = dia.minusDays(1);
-            case SEMANA -> { inicio = dia.with(DayOfWeek.MONDAY); fin = dia; }
-            case MES -> { inicio = dia.withDayOfMonth(1); fin = dia; }
-            case OTRO -> { /* Fechas fijas del selector. */ }
-        }
-        seleccion = periodo;
-        hoy.pseudoClassStateChanged(ACTIVA, periodo == Periodo.HOY);
-        ayer.pseudoClassStateChanged(ACTIVA, periodo == Periodo.AYER);
-        semana.pseudoClassStateChanged(ACTIVA, periodo == Periodo.SEMANA);
-        mes.pseudoClassStateChanged(ACTIVA, periodo == Periodo.MES);
-        personalizado.pseudoClassStateChanged(ACTIVA, periodo == Periodo.OTRO);
+    private void elegir(Opcion opcion) {
+        seleccion = opcion;
+        periodo = opcion.resolver(LocalDate.now(), ultimoPersonalizado);
+        hoy.pseudoClassStateChanged(ACTIVA, opcion == Opcion.HOY);
+        ayer.pseudoClassStateChanged(ACTIVA, opcion == Opcion.AYER);
+        semana.pseudoClassStateChanged(ACTIVA, opcion == Opcion.SEMANA);
+        mes.pseudoClassStateChanged(ACTIVA, opcion == Opcion.MES);
+        personalizado.pseudoClassStateChanged(ACTIVA, opcion == Opcion.OTRO);
         limpiarFiltros();
         cargar();
     }
 
     private Cierre cargar() {
         try {
-            Cierre cierre = caja.consultar(inicio, fin);
-            filas = cierre.movimientos().stream().map(Fila::new).toList();
+            Cierre cierre = caja.consultar(periodo);
+            LocalDate inicio = periodo.inicio();
+            LocalDate fin = periodo.fin();
+            indice = new FiltroMovimientos(cierre.movimientos());
             String fechas = inicio.equals(fin) ? FECHA.format(fin) : FECHA.format(inicio) + " al " + FECHA.format(fin);
             String cuando = switch (seleccion) {
                 case HOY -> "de hoy";
@@ -134,7 +120,7 @@ public class CajaDiariaController {
             filtrar();
             return cierre;
         } catch (SQLException | IllegalArgumentException e) {
-            filas = List.of();
+            indice = new FiltroMovimientos(List.of());
             for (var l : List.of(lblVentasTotales, lblTotalACobrar, lblTotalCobrado, rango, leyendaPendiente,
                     cobroPropio, cobroAnterior)) {
                 l.setText("—");
@@ -162,9 +148,9 @@ public class CajaDiariaController {
     }
 
     private void filtrar() {
-        String texto = SelectorVenta.normal(buscar.getText());
-        boolean filtrado = !texto.isEmpty() || filtro != Filtro.TODOS;
-        var visibles = filas.stream().filter(f -> f.coincide(texto, filtro)).map(Fila::movimiento).toList();
+        var resultado = indice.aplicar(buscar.getText(), filtro);
+        var visibles = resultado.filas();
+        boolean filtrado = resultado.filtrado();
         movimientos.getSelectionModel().clearSelection();
         movimientos.getItems().setAll(visibles);
         if (!visibles.isEmpty()) movimientos.scrollTo(0);
@@ -177,7 +163,7 @@ public class CajaDiariaController {
         ayuda.setManaged(!filtrado);
         ayuda.setVisible(!filtrado);
         tituloPie.setText(filtrado ? "Cobrado en las filas visibles" : "Total cobrado");
-        subtotal.setText(btnPDF.isDisabled() ? "—" : dinero(visibles.stream().mapToLong(Movimiento::cobrado).sum()));
+        subtotal.setText(btnPDF.isDisabled() ? "—" : dinero(resultado.cobrado()));
     }
 
     @FXML private void exportarPDF() {
@@ -194,13 +180,14 @@ public class CajaDiariaController {
                 if (Files.isDirectory(ultimaCarpetaPdf)) selector.setInitialDirectory(ultimaCarpetaPdf.toFile());
                 else ultimaCarpetaPdf = null; // Por ejemplo, se desconectó un pendrive.
             }
-            selector.setInitialFileName(ReporteCajaPdf.nombreSugerido(ultimaCarpetaPdf, inicio, fin));
+            selector.setInitialFileName(ReporteCajaPdf.nombreSugerido(ultimaCarpetaPdf, periodo.inicio(), periodo.fin()));
             File archivo = elegir.apply(selector, ventana);
             if (archivo == null) return;
 
             Cierre cierre = cargar();
             if (cierre == null) return;
-            Path pdf = ReporteCajaPdf.guardarEn(archivo.toPath(), inicio, fin, cierre, Actualizador.enCasa());
+            Path pdf = ReporteCajaPdf.guardarEn(archivo.toPath(), periodo.inicio(), periodo.fin(),
+                    cierre, Actualizador.enCasa());
             ultimaCarpetaPdf = pdf.getParent();
             Alert aviso = new Alert(Alert.AlertType.INFORMATION);
             aviso.initOwner(ventana);

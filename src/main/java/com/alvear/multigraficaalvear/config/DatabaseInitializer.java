@@ -7,10 +7,6 @@ import java.sql.Statement;
 
 public class DatabaseInitializer {
 
-    public static void initializeDatabase() throws SQLException {
-        initializeDatabase(DatabaseConnection.getInstance().getConnection());
-    }
-
     public static void initializeDatabase(Connection connection) throws SQLException {
         try (Statement stmt = connection.createStatement()) {
             stmt.execute("PRAGMA foreign_keys = ON");

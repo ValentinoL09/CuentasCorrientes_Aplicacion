@@ -1,9 +1,12 @@
 package com.alvear.multigraficaalvear.daos;
 
-import com.alvear.multigraficaalvear.config.DatabaseConnection;
+import com.alvear.multigraficaalvear.config.FuenteConexion;
 import com.alvear.multigraficaalvear.config.Transaccion;
+import com.alvear.multigraficaalvear.models.CobroVenta;
 import com.alvear.multigraficaalvear.models.Pago;
 import com.alvear.multigraficaalvear.models.Venta;
+import com.alvear.multigraficaalvear.pagos.ReglasPago;
+import com.alvear.multigraficaalvear.pagos.RepositorioPagos;
 import com.alvear.multigraficaalvear.utils.Importes;
 
 import java.sql.Connection;
@@ -15,39 +18,33 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-public class PagoDAO {
-    private final Connection connection;
+public class PagoDAO implements RepositorioPagos {
+    private final FuenteConexion fuente;
 
-    public PagoDAO() {
-        this(DatabaseConnection.getInstance().getConnection());
+    public PagoDAO(FuenteConexion fuente) {
+        this.fuente = fuente;
     }
 
     PagoDAO(Connection connection) {
-        this.connection = connection;
+        this(() -> connection);
     }
 
+    @Override
     public void registrar(Venta venta, Pago pago) throws SQLException {
-        if (pago.getVentaId() != venta.getId() || pago.getFecha() == null
-                || pago.getFecha().isBefore(venta.getFecha()) || pago.getFecha().isAfter(LocalDate.now())) {
-            throw new IllegalArgumentException("La fecha del pago debe estar entre la venta y hoy.");
-        }
-        double recibido = venta.recibidoConCambio(0, pago.getMontoPagado());
+        var cobro = ReglasPago.alta(venta, pago, LocalDate.now());
+        var connection = fuente.obtener();
         Transaccion.ejecutar(connection, () -> {
-            actualizarRecibido(venta, recibido);
-            insertarMovimiento(pago);
+            actualizarRecibido(connection, venta, cobro.recibido() / 100.0);
+            insertarMovimiento(connection, pago);
         });
     }
 
-    public void corregirMonto(Venta venta, Pago pago, double nuevoMonto) throws SQLException {
-        if (pago.getVentaId() != venta.getId() || pago.getId() <= 0) {
-            throw new IllegalArgumentException("Seleccione un pago de esta venta.");
-        }
-        if (Importes.validar(nuevoMonto) == Importes.centavos(pago.getMontoPagado())) {
-            throw new IllegalArgumentException("El importe no cambió.");
-        }
-        double recibido = venta.recibidoConCambio(pago.getMontoPagado(), nuevoMonto);
+    @Override
+    public CobroVenta corregirMonto(Venta venta, Pago pago, double nuevoMonto) throws SQLException {
+        var cobro = ReglasPago.correccion(venta, pago, nuevoMonto);
+        var connection = fuente.obtener();
         Transaccion.ejecutar(connection, () -> {
-            actualizarRecibido(venta, recibido);
+            actualizarRecibido(connection, venta, cobro.recibido() / 100.0);
             String sql = """
                     UPDATE pagos_cuenta_corriente SET monto_pagado = ?
                     WHERE id = ? AND venta_id = ? AND monto_pagado = ? AND fecha = ?
@@ -60,13 +57,14 @@ public class PagoDAO {
                 stmt.setString(5, pago.getFecha().toString());
                 verificarCambio(stmt.executeUpdate());
             }
-            auditarCambio(pago, nuevoMonto);
+            auditarCambio(connection, pago, nuevoMonto);
         });
+        return cobro;
     }
 
     // Los importes y la fecha deben seguir siendo los que vio el operador.
     // Si otra PC cobró o modificó la venta, se cancela toda la operación.
-    private void actualizarRecibido(Venta venta, double recibido) throws SQLException {
+    private void actualizarRecibido(Connection connection, Venta venta, double recibido) throws SQLException {
         String sql = """
                 UPDATE ventas SET monto_recibido = ?
                 WHERE id = ? AND COALESCE(cliente_id, 0) = ? AND monto_total = ?
@@ -99,7 +97,7 @@ public class PagoDAO {
         }
     }
 
-    private void auditarCambio(Pago pago, double nuevoMonto) throws SQLException {
+    private void auditarCambio(Connection connection, Pago pago, double nuevoMonto) throws SQLException {
         String sql = """
                 INSERT INTO auditoria (tabla_afectada, registro_id, tipo_operacion, datos_anteriores, fecha_hora)
                 VALUES ('pagos_cuenta_corriente', ?, 'UPDATE', ?, datetime('now', 'localtime'))
@@ -114,7 +112,7 @@ public class PagoDAO {
     }
 
     // Solo se invoca dentro de la transacción de venta o de cobro.
-    void insertarMovimiento(Pago pago) throws SQLException {
+    static void insertarMovimiento(Connection connection, Pago pago) throws SQLException {
         String sql = "INSERT INTO pagos_cuenta_corriente (venta_id, monto_pagado, fecha) VALUES (?, ?, ?)";
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setInt(1, pago.getVentaId());
@@ -125,6 +123,7 @@ public class PagoDAO {
     }
 
     public List<Pago> obtenerPorVenta(int ventaId) throws SQLException {
+        var connection = fuente.obtener();
         List<Pago> pagos = new ArrayList<>();
         String sql = "SELECT * FROM pagos_cuenta_corriente WHERE venta_id = ? ORDER BY fecha, id";
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {

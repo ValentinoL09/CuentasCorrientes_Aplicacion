@@ -1,6 +1,6 @@
 package com.alvear.multigraficaalvear.controllers;
 
-import com.alvear.multigraficaalvear.daos.*;
+import com.alvear.multigraficaalvear.ventas.ConsultasVenta;
 import com.alvear.multigraficaalvear.controllers.EntradaHistorial.Estado;
 import com.alvear.multigraficaalvear.models.*;
 import com.alvear.multigraficaalvear.utils.FormatoUtil;
@@ -50,10 +50,7 @@ public class VentasController implements Formulario {
     @FXML private TableView<DetalleVenta> tblCarrito, tblDetalleHistorial;
     @FXML private TableView<Venta> tblHistorial;
 
-    private final ClienteDAO clienteDAO;
-    private final ServicioDAO servicioDAO;
-    private final VentaDAO ventaDAO;
-    private final DetalleVentaDAO detalleDAO;
+    private final ConsultasVenta consultas;
     private final ServicioVentas ventas;
     private final ObservableList<DetalleVenta> filas = FXCollections.observableArrayList();
     private final CarritoVenta carrito = new CarritoVenta(filas);
@@ -69,16 +66,9 @@ public class VentasController implements Formulario {
     private LocalDate fechaInicial;
     private long totalCentavos;
 
-    public VentasController() {
-        this(new ClienteDAO(), new ServicioDAO(), new VentaDAO(), new DetalleVentaDAO());
-    }
-
-    VentasController(ClienteDAO clientes, ServicioDAO servicios, VentaDAO ventas, DetalleVentaDAO detalles) {
-        this.clienteDAO = clientes;
-        this.servicioDAO = servicios;
-        this.ventaDAO = ventas;
-        this.detalleDAO = detalles;
-        this.ventas = new ServicioVentas(ventas::registrar);
+    public VentasController(ConsultasVenta consultas, ServicioVentas ventas) {
+        this.consultas = consultas;
+        this.ventas = ventas;
     }
 
     @FXML private void initialize() {
@@ -148,10 +138,11 @@ public class VentasController implements Formulario {
     void actualizarCatalogos() {
         recargando = true;
         try {
-            List<Servicio> catalogo = servicioDAO.listarTodos();
+            List<Servicio> catalogo = consultas.servicios();
+            var clientes = consultas.clientes();
             servicios = catalogo.stream().collect(Collectors.toMap(Servicio::getId,s -> s));
             actualizarSaldos();
-            cliente.recargar(clienteDAO.obtenerTodos(), Cliente::getId);
+            cliente.recargar(clientes, Cliente::getId);
             var antes = cmbServicios.getValue();
             boolean sugerido = antes != null && txtPrecio.getText().equals(antes.getPrecioSugerido() > 0
                     ? Importes.formato(antes.getPrecioSugerido()) : "");
@@ -159,11 +150,13 @@ public class VentasController implements Formulario {
             // Conservar el precio escrito a mano y los renglones ya agregados al carrito.
             if (antes != null && (sugerido || cmbServicios.getValue() == null)) sugerirPrecio(cmbServicios.getValue());
             tblCarrito.refresh();
+        } catch (SQLException fallo) {
+            throw new IllegalStateException("No se pudieron cargar los clientes y servicios.", fallo);
         } finally { recargando = false; }
     }
 
     private void actualizarSaldos() {
-        try { saldos = ventaDAO.saldosPorCliente(); }
+        try { saldos = consultas.saldosPorCliente(); }
         catch (SQLException | ArithmeticException | IllegalArgumentException e) {
             saldos = null; // No mostrar "Al día" ante un error de lectura.
             e.printStackTrace();
@@ -250,7 +243,7 @@ public class VentasController implements Formulario {
     void abrirHistorial(Integer id) {
         cambiarPanel(true);
         try {
-            historial = ventaDAO.obtenerTodas().stream()
+            historial = consultas.historial().stream()
                     .sorted(Comparator.comparing(Venta::getFecha).thenComparingInt(Venta::getId).reversed())
                     .map(EntradaHistorial::de).toList();
         } catch (SQLException e) {
@@ -313,7 +306,7 @@ public class VentasController implements Formulario {
         if (v==null) return;
         estado(histEstado, v.cobro());
         try {
-            tblDetalleHistorial.getItems().setAll(detalleDAO.listarPorVenta(v.getId()));
+            tblDetalleHistorial.getItems().setAll(consultas.detalles(v.getId()));
         } catch (SQLException e) { aviso("No se pudieron cargar los artículos de la venta #"+v.getId()+"."); }
     }
 
@@ -479,7 +472,7 @@ public class VentasController implements Formulario {
         } catch (IllegalArgumentException e) { aviso(e.getMessage()); return; }
         catch (SQLException e) {
             e.printStackTrace();
-            aviso("No se pudo guardar la venta. Revisá el historial antes de reintentar.");
+            aviso("No se pudo confirmar la venta. Revisá el historial antes de reintentar.");
             return;
         }
         reiniciar();

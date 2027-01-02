@@ -1,7 +1,8 @@
 package com.alvear.multigraficaalvear.controllers;
 
+import javafx.util.Callback;
+import com.alvear.multigraficaalvear.models.ResumenInicio;
 import com.alvear.multigraficaalvear.actualizacion.Actualizador;
-import com.alvear.multigraficaalvear.daos.VentaDAO;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -53,8 +54,20 @@ public class MainDashboardController {
 
     private record Vista(Parent nodo, Object controlador) {}
     private final Map<String, Vista> borradores = new HashMap<>();
-    private final VentaDAO ventas = new VentaDAO();
+
+    @FunctionalInterface
+    public interface ConsultaInicio {
+        ResumenInicio leer() throws SQLException;
+    }
+
+    private final ConsultaInicio consulta;
+    private final Callback<Class<?>, Object> fabrica;
     private Vista activa;
+
+    public MainDashboardController(ConsultaInicio consulta, Callback<Class<?>, Object> fabrica) {
+        this.consulta = consulta;
+        this.fabrica = fabrica;
+    }
 
     @FXML
     private void initialize() {
@@ -85,7 +98,7 @@ public class MainDashboardController {
         listaDeudas.getChildren().clear();
         listaVentas.getChildren().clear();
         try {
-            var datos = ventas.resumenInicio();
+            var datos = consulta.leer();
             lblPendiente.setText(dinero(datos.pendiente()));
             lblCantidad.setText(datos.cantidadClientes() + (datos.cantidadClientes() == 1 ? " cliente" : " clientes")
                     + "  ·  " + datos.cantidadVentas() + (datos.cantidadVentas() == 1 ? " venta pendiente" : " ventas pendientes"));
@@ -119,6 +132,7 @@ public class MainDashboardController {
                 var url = getClass().getResource("/com/alvear/multigraficaalvear/views/" + nombre + "View.fxml");
                 if (url == null) throw new IOException("No se encontró la vista " + nombre);
                 var loader = new FXMLLoader(url);
+                loader.setControllerFactory(fabrica);
                 Parent nodo = loader.load();
                 vista = new Vista(nodo, loader.getController());
             } else if (vista.controlador() instanceof VentasController v) {

@@ -1,6 +1,7 @@
 package com.alvear.multigraficaalvear.reportes;
 
-import com.alvear.multigraficaalvear.daos.CajaDAO.*;
+import com.alvear.multigraficaalvear.caja.Cierre;
+import com.alvear.multigraficaalvear.caja.Cierre.*;
 
 import java.time.LocalDate;
 import java.util.ArrayList;

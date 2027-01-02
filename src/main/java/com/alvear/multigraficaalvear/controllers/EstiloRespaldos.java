@@ -4,7 +4,6 @@ import com.alvear.multigraficaalvear.respaldos.GestorRespaldos.*;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
-import javafx.scene.control.skin.ComboBoxListViewSkin;
 import javafx.scene.layout.*;
 import javafx.scene.shape.SVGPath;
 import java.nio.file.Path;
@@ -46,16 +45,13 @@ final class EstiloRespaldos {
     }
 
     static <T> void selector(ComboBox<T> combo) {
-        EstiloServicios.selector(combo, true);
         combo.setButtonCell(new ListCell<>() {
             @Override protected void updateItem(T dato, boolean vacia) {
                 super.updateItem(dato, vacia);
                 setText(vacia || dato == null ? "" : dato.toString());
             }
         });
-        var skin = (ComboBoxListViewSkin<?>) combo.getSkin();
-        var popup = (ListView<?>) skin.getPopupContent();
-        popup.setMinWidth(190);
+        SelectorCatalogo.lista(combo, Object::toString, 190, 7, 245);
     }
 
     static Node baldosa(String nombre, String color) {
@@ -72,7 +68,7 @@ final class EstiloRespaldos {
         return texto;
     }
 
-    static ListCell<Copia> celda() {
+    static ListCell<Copia> celda(java.util.function.Supplier<Panel> historial) {
         return new ListCell<>() {
             @Override protected void updateItem(Copia c, boolean vacia) {
                 super.updateItem(c, vacia);
@@ -86,8 +82,9 @@ final class EstiloRespaldos {
                     case PREVIA -> baldosa("escudo", "azul");
                     case IMPORTADA -> baldosa("abrir", "lila");
                 };
-                boolean sana = c.error().isEmpty();
-                String detalle = c.tipo() + (!sana ? " · Revisar" : c.tipo()==Tipo.IMPORTADA ? "" :
+                var panel = historial.get();
+                boolean sana = c.error().isEmpty() && !panel.bloqueada(c) && !panel.advertencia(c);
+                String detalle = c.tipo() + (panel.advertencia(c) ? " · Advertencia" : !sana ? " · Revisar" : panel.protegida(c) ? " · Protegida" : c.tipo()==Tipo.IMPORTADA ? "" :
                         c.pendiente() ? " · Pendiente" : c.enviada() ? " · PC y pendrive" : c.tipo()==Tipo.MANUAL ? " · Un archivo" : " · Solo PC");
                 var fila = new HBox(12, dibujo, doble(fecha(c.fecha()), detalle),
                         icono(sana && !c.pendiente() ? "ok" : "aviso"), icono("siguiente"));

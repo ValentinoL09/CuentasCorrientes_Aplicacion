@@ -1,17 +1,17 @@
 package com.alvear.multigraficaalvear.controllers;
 
+import com.alvear.multigraficaalvear.models.CuentaCliente;
 import com.alvear.multigraficaalvear.models.Venta;
 import com.alvear.multigraficaalvear.utils.Importes;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
-import javafx.scene.control.skin.ComboBoxListViewSkin;
 import javafx.scene.layout.*;
 import javafx.scene.shape.SVGPath;
 
 import java.util.function.Consumer;
 
 import static com.alvear.multigraficaalvear.controllers.ComponentesInicio.dinero;
-import static com.alvear.multigraficaalvear.controllers.DirectorioClientes.*;
+import static com.alvear.multigraficaalvear.clientes.ConsultaClientes.*;
 import static com.alvear.multigraficaalvear.controllers.EstiloVentas.*;
 
 final class EstiloClientes {
@@ -68,40 +68,8 @@ final class EstiloClientes {
     static void ordenar(ComboBox<Orden> combo) {
         combo.getItems().setAll(Orden.values());
         combo.getSelectionModel().selectFirst();
-        combo.setButtonCell(new ListCell<>() {
-            @Override protected void updateItem(Orden item, boolean vacia) {
-                super.updateItem(item, vacia);
-                setGraphic(icono("orden"));
-                if (item != null) combo.setTooltip(new Tooltip("Ordenar · " + item.titulo));
-            }
-        });
-        combo.setCellFactory(v -> new ListCell<>() {
-            @Override protected void updateItem(Orden item, boolean vacia) {
-                super.updateItem(item, vacia);
-                setGraphic(null);
-                setAccessibleText(null);
-                if (vacia || item == null) return;
-                var marca = trazo("ok");
-                marca.getStyleClass().add("marca-orden");
-                var nombre = texto(item.titulo, "negrita");
-                nombre.setMaxWidth(Double.MAX_VALUE);
-                HBox.setHgrow(nombre, Priority.ALWAYS);
-                var fila = new HBox(10, nombre, marca);
-                fila.setAlignment(Pos.CENTER_LEFT);
-                setGraphic(fila);
-                setAccessibleText(item.titulo);
-            }
-        });
-        var skin = new ComboBoxListViewSkin<>(combo);
-        combo.setSkin(skin);
-        var popup = (ListView<?>) skin.getPopupContent();
-        popup.setId("listaOrden");
-        popup.getStylesheets().addAll(css(), EstiloClientes.class.getResource(
-                "/com/alvear/multigraficaalvear/css/cuentas.css").toExternalForm());
-        popup.setFixedCellSize(42);
-        popup.setMinWidth(234);
-        popup.setMinHeight(combo.getItems().size() * 42 + 14);
-        combo.setVisibleRowCount(combo.getItems().size());
+        SelectorCatalogo.boton(combo, () -> icono("orden"), item -> "Ordenar · " + item.titulo);
+        SelectorCatalogo.lista(combo, item -> item.titulo, 234, combo.getItems().size(), Region.USE_COMPUTED_SIZE);
     }
 
     static HBox dato(String clave, String nombre, String valor, Consumer<String> copiar) {

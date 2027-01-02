@@ -52,12 +52,16 @@ final class EstiloVentas {
     }
 
     static Node iniciales(Cliente c) {
-        String[] partes = c.getNombreEmpresa().strip().split("\\s+");
+        return avatarCliente(c.getNombreEmpresa(), c.getId());
+    }
+
+    static Label avatarCliente(String nombre, int id) {
+        String[] partes = nombre.strip().split("\\s+");
         String a = partes[0];
         String b = partes.length>1 ? partes[partes.length-1] : "";
         String letras = a.substring(0, Math.min(1, a.length())) + b.substring(0, Math.min(1, b.length()));
         var icono = texto(letras.toUpperCase(Locale.ROOT), "iniciales");
-        icono.getStyleClass().add("tono" + Math.floorMod(c.getId()+3,6));
+        icono.getStyleClass().add("tono" + Math.floorMod(id+3,6));
         return icono;
     }
 

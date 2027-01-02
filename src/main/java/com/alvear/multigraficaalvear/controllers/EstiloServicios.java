@@ -1,12 +1,11 @@
 package com.alvear.multigraficaalvear.controllers;
 
-import com.alvear.multigraficaalvear.daos.ServicioDAO.Entrada;
-import com.alvear.multigraficaalvear.daos.ServicioDAO.Uso;
 import com.alvear.multigraficaalvear.models.FichaServicio;
+import com.alvear.multigraficaalvear.servicios.RepositorioServicios.Entrada;
+import com.alvear.multigraficaalvear.servicios.RepositorioServicios.Uso;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
-import javafx.scene.control.skin.ComboBoxListViewSkin;
 import javafx.scene.layout.*;
 import javafx.scene.shape.SVGPath;
 
@@ -26,42 +25,9 @@ final class EstiloServicios {
     }
 
     static <T> void selector(ComboBox<T> combo, boolean categoria) {
-        combo.setButtonCell(new ListCell<>() {
-            @Override protected void updateItem(T t, boolean vacia) {
-                super.updateItem(t, vacia);
-                setGraphic(categoria ? signo(false) : EstiloClientes.icono("orden"));
-                if (t != null) combo.setTooltip(new Tooltip((categoria ? "" : "Ordenar · ") + t));
-            }
-        });
-        combo.setCellFactory(v -> new ListCell<>() {
-            { setPrefWidth(245); }
-            @Override protected void updateItem(T t, boolean vacia) {
-                super.updateItem(t, vacia);
-                setGraphic(null);
-                setAccessibleText(null);
-                if (vacia || t == null) return;
-                var marca = trazo("ok");
-                marca.getStyleClass().add("marca-orden");
-                var nombre = texto(t.toString(), "negrita");
-                nombre.setMinWidth(0);
-                nombre.setMaxWidth(Double.MAX_VALUE);
-                HBox.setHgrow(nombre, Priority.ALWAYS);
-                var fila = new HBox(10, nombre, marca);
-                fila.setAlignment(Pos.CENTER_LEFT);
-                setGraphic(fila);
-                setAccessibleText(t.toString());
-            }
-        });
-        var skin = new ComboBoxListViewSkin<>(combo);
-        combo.setSkin(skin);
-        var popup = (ListView<?>) skin.getPopupContent();
-        popup.setId("listaOrden");
-        popup.getStylesheets().addAll(css(), EstiloServicios.class.getResource(
-                "/com/alvear/multigraficaalvear/css/cuentas.css").toExternalForm());
-        popup.setFixedCellSize(42);
-        popup.setMinWidth(260);
-        combo.setVisibleRowCount(7);
-        combo.setOnShowing(e -> popup.setMinHeight(42 * Math.min(7, combo.getItems().size()) + 14));
+        SelectorCatalogo.boton(combo, () -> categoria ? signo(false) : EstiloClientes.icono("orden"),
+                item -> (categoria ? "" : "Ordenar · ") + item);
+        SelectorCatalogo.lista(combo, Object::toString, 260, 7, 245);
     }
 
     static String importe(FichaServicio f) { return f.cotizar() ? "A cotizar" : dinero(f.centavos()); }

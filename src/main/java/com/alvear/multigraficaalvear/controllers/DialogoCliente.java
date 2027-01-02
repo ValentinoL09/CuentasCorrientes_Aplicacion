@@ -1,30 +1,33 @@
 package com.alvear.multigraficaalvear.controllers;
 
+import com.alvear.multigraficaalvear.clientes.DetectorDuplicados;
+import com.alvear.multigraficaalvear.clientes.HistorialClientes.Cambio;
+import com.alvear.multigraficaalvear.clientes.ServicioClientes;
 import com.alvear.multigraficaalvear.models.FichaCliente;
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.geometry.Pos;
-import javafx.scene.Node;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.stage.Window;
 
 import java.sql.SQLException;
 import java.util.List;
-import java.util.Objects;
+import java.util.function.Supplier;
 
-import static com.alvear.multigraficaalvear.controllers.DirectorioClientes.*;
+import static com.alvear.multigraficaalvear.clientes.ConsultaClientes.*;
 import static com.alvear.multigraficaalvear.controllers.Dialogos.*;
 import static com.alvear.multigraficaalvear.controllers.EstiloVentas.*;
-import static com.alvear.multigraficaalvear.controllers.SelectorVenta.normal;
 
 final class DialogoCliente {
-    private final DirectorioClientes directorio;
+    private final ServicioClientes directorio;
     private final List<Entrada> lista;
     private final Window ventana;
     private Cambio resultado;
 
-    DialogoCliente(Window ventana, DirectorioClientes directorio, List<Entrada> lista) {
+    DialogoCliente(Window ventana, ServicioClientes directorio, List<Entrada> lista) {
         this.ventana = ventana;
         this.directorio = directorio;
         this.lista = lista;
@@ -72,30 +75,41 @@ final class DialogoCliente {
                         || !guardar(antes, null, d, aviso)) e.consume();
             });
         }
-        cuerpo.getChildren().add(aviso);
-        d.getDialogPane().setContent(cuerpo);
+        var coincidencias = new PanelCoincidencias();
+        cuerpo.getChildren().addAll(coincidencias, aviso);
+        d.getDialogPane().setContent(conDesplazamiento(cuerpo, ventana));
         boton(d, "Cancelar", ButtonBar.ButtonData.CANCEL_CLOSE, "limpiar");
         var guardar = boton(d, alta ? "Guardar cliente" : "Guardar cambios", ButtonBar.ButtonData.OK_DONE, "confirmar");
         guardar.setId("btnGuardar");
         guardar.setGraphic(trazo("ok"));
-        guardar.addEventFilter(ActionEvent.ACTION, e -> {
-            try {
-                var nueva = new FichaCliente(f.id(), nombre.getText(), encargado.getText(), telefono.getText(),
-                        otro.getText(), cuit.getText(), correo.getText()).validar(antes);
-                var duplicado = lista.stream().filter(c -> c.id() != f.id() &&
-                        normal(c.ficha().nombre()).equals(normal(nueva.nombre()))).findFirst();
-                if (duplicado.isPresent() && !normal(f.nombre()).equals(normal(nueva.nombre())) &&
-                        !confirmar(padre(guardar), "Ya hay un cliente con ese nombre",
-                                nueva.nombre() + " (#" + duplicado.get().id() + ") ya figura en la lista. Si es otro cliente, podés continuar.",
-                                "Continuar", false)) {
+        ButtonBar.setButtonUniformSize(guardar, false);
+        Supplier<FichaCliente> ficha = () -> new FichaCliente(f.id(), nombre.getText(), encargado.getText(),
+                telefono.getText(), otro.getText(), cuit.getText(), correo.getText());
+        var detector = new DetectorDuplicados(lista.stream().map(Entrada::ficha).toList());
+        Runnable revisar = () -> {
+            boolean corregido = aviso.isVisible();
+            aviso.setVisible(false);
+            aviso.setManaged(false);
+            var resultado = detector.buscar(ficha.get());
+            boolean bloqueo = !resultado.isEmpty() && resultado.get(0).bloquea();
+            guardar.setDisable(bloqueo);
+            guardar.setDefaultButton(resultado.isEmpty());
+            guardar.setText(!alta ? "Guardar cambios" : resultado.isEmpty() || bloqueo
+                    ? "Guardar cliente" : "Guardar como otro cliente");
+            if (coincidencias.actualizar(resultado) || corregido) ajustarAltura(d);
+        };
+        for (var campo : campos) {
+            campo.textProperty().addListener((o, a, b) -> revisar.run());
+            campo.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+                // Con coincidencias se requiere una acción explícita en el botón.
+                if (e.getCode() == KeyCode.ENTER && coincidencias.isVisible()) {
                     e.consume();
-                    return;
+                    if (!guardar.isDisabled()) guardar.requestFocus();
                 }
-                if (!guardar(antes, nueva, d, aviso)) e.consume();
-            } catch (IllegalArgumentException ex) {
-                e.consume();
-                error(aviso, d, ex.getMessage());
-            }
+            });
+        }
+        guardar.addEventFilter(ActionEvent.ACTION, e -> {
+            if (guardar.isDisabled() || !guardar(antes, ficha.get(), d, aviso)) e.consume();
         });
         d.setOnCloseRequest(e -> {
             if (resultado == null && (d.getResult() == null || d.getResult().getButtonData().isCancelButton())
@@ -103,6 +117,7 @@ final class DialogoCliente {
                     && !confirmar(padre(nombre), "¿Descartar los cambios?",
                         "Los datos que escribiste todavía no se guardaron.", "Descartar", true)) e.consume();
         });
+        revisar.run();
         d.setOnShown(e -> Platform.runLater(nombre::requestFocus));
         d.showAndWait();
         return resultado;
@@ -115,9 +130,21 @@ final class DialogoCliente {
         } catch (IllegalArgumentException ex) {
             error(aviso, d, ex.getMessage());
         } catch (SQLException ex) {
-            error(aviso, d, "No se pudo guardar. Revisá el acceso a la base de datos.");
+            error(aviso, d, "No se pudo confirmar el cambio. Revisá la lista antes de repetirlo.");
         }
+        ajustarAltura(d);
+        if (d.getDialogPane().getContent() instanceof ScrollPane scroll) scroll.setVvalue(scroll.getVmax());
         return false;
+    }
+
+    private static String accion(Cambio cambio) {
+        return cambio.antes() == null ? "Alta" : cambio.despues() == null ? "Eliminación" : "Edición";
+    }
+
+    private static String descripcion(Cambio cambio) {
+        if (cambio.antes() == null) return "Se quitará el cliente que agregaste.";
+        if (cambio.despues() == null) return "Se recuperará la ficha eliminada con su número original.";
+        return "Se recuperarán los datos anteriores de la ficha.";
     }
 
     Cambio historial() {
@@ -130,7 +157,7 @@ final class DialogoCliente {
         if (directorio.cambios().isEmpty()) cuerpo.getChildren().add(parrafo("Todavía no hay cambios.", "proteccion"));
         for (var cambio : directorio.cambios()) {
             var datos = new VBox(3, parrafo(cambio.cliente().nombre(), "negrita"),
-                    parrafo(cambio.accion() + " · #" + cambio.id(), "ayuda"));
+                    parrafo(accion(cambio) + " · #" + cambio.id(), "ayuda"));
             HBox.setHgrow(datos, Priority.ALWAYS);
             datos.setMinWidth(0);
             var deshacer = new Button("Deshacer");
@@ -142,7 +169,7 @@ final class DialogoCliente {
             if (conVentas) datos.getChildren().add(parrafo("Tiene ventas asociadas.", "ayuda"));
             deshacer.setOnAction(e -> {
                 if (!confirmar(padre(deshacer), "¿Deshacer el cambio en " + cambio.cliente().nombre() + "?",
-                        cambio.descripcion(), "Deshacer", false)) return;
+                        descripcion(cambio), "Deshacer", false)) return;
                 try {
                     directorio.deshacer(cambio);
                     resultado = cambio;
@@ -150,7 +177,7 @@ final class DialogoCliente {
                 } catch (IllegalArgumentException ex) {
                     error(aviso, d, ex.getMessage());
                 } catch (SQLException ex) {
-                    error(aviso, d, "No se pudo deshacer el cambio. Revisá el acceso a la base.");
+                    error(aviso, d, "No se pudo confirmar el cambio. Revisá la lista antes de repetirlo.");
                 }
             });
             var fila = new HBox(12, datos, deshacer);

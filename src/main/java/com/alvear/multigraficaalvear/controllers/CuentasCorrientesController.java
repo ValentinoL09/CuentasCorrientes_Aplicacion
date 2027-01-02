@@ -1,10 +1,13 @@
 package com.alvear.multigraficaalvear.controllers;
 
-import com.alvear.multigraficaalvear.daos.ClienteDAO;
-import com.alvear.multigraficaalvear.daos.PagoDAO;
-import com.alvear.multigraficaalvear.daos.VentaDAO;
+import com.alvear.multigraficaalvear.clientes.RepositorioClientes;
+import com.alvear.multigraficaalvear.pagos.RepositorioPagos;
+import com.alvear.multigraficaalvear.models.CuentaCliente;
 import com.alvear.multigraficaalvear.models.Pago;
 import com.alvear.multigraficaalvear.models.Venta;
+import com.alvear.multigraficaalvear.pagos.GestorBorradores;
+import com.alvear.multigraficaalvear.pagos.ReglasPago;
+import com.alvear.multigraficaalvear.pagos.ServicioPagos;
 import com.alvear.multigraficaalvear.utils.FormatoUtil;
 import com.alvear.multigraficaalvear.utils.Importes;
 import javafx.css.PseudoClass;
@@ -15,10 +18,12 @@ import javafx.scene.layout.*;
 
 import java.sql.SQLException;
 import java.time.LocalDate;
-import java.util.*;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
 
 import static com.alvear.multigraficaalvear.controllers.ComponentesInicio.dinero;
-import static com.alvear.multigraficaalvear.controllers.CuentaCliente.pendiente;
+import static com.alvear.multigraficaalvear.models.CuentaCliente.pendiente;
 
 public class CuentasCorrientesController {
     @FXML private ScrollPane vista;
@@ -38,17 +43,22 @@ public class CuentasCorrientesController {
     @FXML private ListView<Pago> listaPagos;
     @FXML private DatePicker dpFechaPago;
 
-    private final VentaDAO ventaDAO = new VentaDAO();
-    private final ClienteDAO clienteDAO = new ClienteDAO();
-    private final PagoDAO pagoDAO = new PagoDAO();
-    private List<CuentaCliente> cuentas = List.of();
+    private final RepositorioClientes clientes;
+    private final RepositorioPagos movimientos;
+    private ConsultaCuentas consulta = new ConsultaCuentas(List.of());
     private boolean soloDeuda = true, actualizando;
     private CuentaCliente cuenta;
     private Venta venta;
 
     // Los borradores viven únicamente mientras esté abierta esta pantalla.
-    private record Borrador(String texto, LocalDate fecha) {}
-    private final Map<Integer,Borrador> borradores = new LinkedHashMap<>();
+    private final GestorBorradores borradores = new GestorBorradores();
+    private final ServicioPagos servicioPagos;
+
+    public CuentasCorrientesController(RepositorioClientes clientes, RepositorioPagos movimientos) {
+        this.clientes = clientes;
+        this.movimientos = movimientos;
+        this.servicioPagos = new ServicioPagos(movimientos, borradores);
+    }
 
     @FXML private void initialize() {
         EstiloCuentas.clientes(listaClientes);
@@ -96,7 +106,7 @@ public class CuentasCorrientesController {
         });
         txtMontoPagar.textProperty().addListener((o,a,b) -> guardarBorrador());
         dpFechaPago.valueProperty().addListener((o,a,b) -> guardarBorrador());
-        recargar(null, false);
+        recargar(null);
     }
 
     private static void mostrar(Node nodo, boolean visible) {
@@ -108,7 +118,7 @@ public class CuentasCorrientesController {
         nodo.pseudoClassStateChanged(PseudoClass.getPseudoClass(estado), activo);
     }
 
-    boolean hayPagoEnCurso() { return !borradores.isEmpty(); }
+    boolean hayPagoEnCurso() { return borradores.cantidad() > 0; }
 
     @FXML private void limpiar() { txtBuscar.clear(); txtBuscar.requestFocus(); }
     @FXML private void cerrarAviso() { mostrar(aviso, false); }
@@ -116,7 +126,7 @@ public class CuentasCorrientesController {
     @FXML private void todos() { soloDeuda = false; filtrar(false); }
 
     void filtrarCliente(int id, String nombre) {
-        var destino = cuentas.stream().filter(c -> c.id() == id).findFirst()
+        var destino = consulta.porCliente(id)
                 .orElseThrow(() -> new IllegalStateException("No se encontró la cuenta seleccionada."));
         soloDeuda = destino.deuda() > 0;
         actualizarLista(id, null, false);
@@ -127,22 +137,21 @@ public class CuentasCorrientesController {
         btnVolverFicha.setOnAction(e -> volver.run());
     }
 
-    private boolean recargar(Venta anterior, boolean conservarSaldada) {
+    private boolean recargar(Venta anterior) {
         try {
-            cuentas = CuentaCliente.agrupar(clienteDAO.obtenerTodos(), ventaDAO.obtenerTodas());
-            long total = 0;
-            for (var c : cuentas) total = Math.addExact(total, c.deuda());
+            consulta = new ConsultaCuentas(CuentaCliente.agrupar(clientes.listar(), clientes.ventas()));
+            long total = consulta.total();
             totalGeneral.setText(dinero(total));
             totalGeneral.setTooltip(new Tooltip("Todas las cuentas, sin filtros · " + dinero(total)));
-            if (anterior != null && conservarSaldada) {
-                cuentas.stream().filter(c -> c.id() == anterior.getClienteId() && c.deuda() == 0)
-                        .findFirst().ifPresent(c -> soloDeuda = false);
+            if (anterior != null) {
+                consulta.porCliente(anterior.getClienteId()).filter(c -> c.deuda() == 0)
+                        .ifPresent(c -> soloDeuda = false);
             }
             actualizarLista(anterior == null ? null : anterior.getClienteId(),
                     anterior == null ? null : anterior.getId(), false);
             return true;
         } catch (SQLException | RuntimeException e) {
-            cuentas = List.of();
+            consulta = new ConsultaCuentas(List.of());
             actualizarLista(null, null, false);
             totalGeneral.setText("—");
             mensaje("No se pudieron consultar las cuentas. Volvé a abrir la sección antes de seguir.", true);
@@ -156,28 +165,13 @@ public class CuentasCorrientesController {
     }
 
     private void actualizarLista(Integer clienteId, Integer ventaId, boolean buscarVenta) {
-        String texto = SelectorVenta.normal(txtBuscar.getText());
-        boolean numero = texto.matches("#?\\s*\\d+");
-        var visibles = cuentas.stream()
-                .filter(c -> !soloDeuda || c.deuda() > 0)
-                .filter(c -> c.indice().contains(texto) || (numero && c.buscarNumero(texto) != null))
-                .sorted(orden.getValue().comparador()).toList();
-        CuentaCliente elegida = visibles.stream().filter(c -> Objects.equals(c.id(), clienteId))
-                .findFirst().orElse(visibles.isEmpty() ? null : visibles.get(0));
-        if (buscarVenta && numero) {
-            for (var c : visibles) {
-                Venta coincidencia = c.buscarNumero(texto);
-                if (coincidencia != null) {
-                    elegida = c;
-                    ventaId = coincidencia.getId();
-                    break;
-                }
-            }
-        }
+        var resultado = consulta.filtrar(txtBuscar.getText(), soloDeuda, orden.getValue(), clienteId, ventaId, buscarVenta);
+        var visibles = resultado.visibles();
+        var elegida = resultado.elegida();
         marcar(btnConDeuda,"activa",soloDeuda);
         marcar(btnTodos,"activa",!soloDeuda);
         lblCantidadClientes.setText(Integer.toString(visibles.size()));
-        sinClientes.setText(cuentas.isEmpty() ? "Todavía no hay clientes."
+        sinClientes.setText(consulta.cuentas().isEmpty() ? "Todavía no hay clientes."
                 : soloDeuda ? "Sin resultados. Probá con Todos los clientes." : "No hay coincidencias.");
         actualizando = true;
         try {
@@ -188,7 +182,7 @@ public class CuentasCorrientesController {
                 listaClientes.scrollTo(elegida);
             }
         } finally { actualizando = false; }
-        cargarCliente(elegida, ventaId);
+        cargarCliente(elegida, resultado.ventaId());
     }
 
     private void cargarCliente(CuentaCliente elegida, Integer ventaId) {
@@ -236,7 +230,7 @@ public class CuentasCorrientesController {
         lblSinPagos.setText("Seleccioná una venta para ver sus pagos.");
         if (venta != null) {
             try {
-                var pagos = pagoDAO.obtenerPorVenta(venta.getId());
+                var pagos = movimientos.obtenerPorVenta(venta.getId());
                 Collections.reverse(pagos);
                 listaPagos.getItems().setAll(pagos);
                 listaPagos.scrollTo(0);
@@ -251,7 +245,7 @@ public class CuentasCorrientesController {
         cantidadPagos.setText(Integer.toString(listaPagos.getItems().size()));
         panelPago.setDisable(!disponible);
         tituloPago.setText(venta != null && pendiente(venta) == 0 ? "Sin saldo pendiente" : "Nuevo pago");
-        var borrador = venta == null ? null : borradores.get(venta.getId());
+        var borrador = venta == null ? null : borradores.obtener(venta.getId());
         actualizando = true;
         try {
             txtMontoPagar.setText(borrador == null ? "" : borrador.texto());
@@ -261,38 +255,34 @@ public class CuentasCorrientesController {
     }
 
     private boolean fechaValida(LocalDate fecha) {
-        return venta != null && fecha != null && !fecha.isBefore(venta.getFecha()) && !fecha.isAfter(LocalDate.now());
+        return venta != null && ReglasPago.fechaValida(venta.getFecha(), fecha, LocalDate.now());
     }
 
     private void guardarBorrador() {
         if (actualizando || venta == null || panelPago.isDisabled()) return;
-        if (txtMontoPagar.getText().isBlank()) borradores.remove(venta.getId());
-        else borradores.put(venta.getId(), new Borrador(txtMontoPagar.getText(), dpFechaPago.getValue()));
+        borradores.guardar(venta.getId(), txtMontoPagar.getText(), dpFechaPago.getValue());
         actualizarVistaPrevia();
     }
 
     @FXML private void limpiarPago() {
         if (venta == null) return;
-        borradores.remove(venta.getId());
+        borradores.limpiar(venta.getId());
         txtMontoPagar.clear();
         dpFechaPago.setValue(LocalDate.now());
         actualizarVistaPrevia();
     }
 
     @FXML private void irABorrador() {
-        if (borradores.isEmpty()) return;
-        var ids = new ArrayList<>(borradores.keySet());
-        int indice = venta == null ? -1 : ids.indexOf(venta.getId());
-        int id = ids.get((indice + 1) % ids.size());
-        for (var c : cuentas) {
-            if (c.ventas().stream().noneMatch(v -> v.getId() == id)) continue;
+        var siguiente = borradores.siguiente(venta == null ? null : venta.getId());
+        if (siguiente.isEmpty()) return;
+        int id = siguiente.getAsInt();
+        consulta.porVenta(id).ifPresent(c -> {
             actualizando = true;
             try { txtBuscar.clear(); } finally { actualizando = false; }
             if (c.deuda() == 0) soloDeuda = false;
             actualizarLista(c.id(), id, false);
             txtMontoPagar.requestFocus();
-            return;
-        }
+        });
     }
 
     private CuentaCliente.Proyeccion calcular() {
@@ -302,10 +292,10 @@ public class CuentasCorrientesController {
     }
 
     private void actualizarVistaPrevia() {
-        int n = borradores.size();
+        int n = borradores.cantidad();
         btnBorradores.setText(n == 1 ? "1 borrador" : n + " borradores");
         mostrar(btnBorradores, n > 0);
-        mostrar(btnLimpiarPago, venta != null && borradores.containsKey(venta.getId()));
+        mostrar(btnLimpiarPago, venta != null && borradores.obtener(venta.getId()) != null);
         btnRegistrarPago.setDisable(true);
         errorPago.setText("");
         saldoNuevo.setText(venta == null ? "—" : dinero(pendiente(venta)));
@@ -349,20 +339,18 @@ public class CuentasCorrientesController {
         boolean edicion = pago.getId() > 0;
         Venta original = venta;
         var valor = DialogoPago.revisar(vista.getScene().getWindow(), cuenta, original, pago);
-        if (valor.isEmpty()) return;
         try {
-            if (edicion) pagoDAO.corregirMonto(original, pago, valor.getAsDouble());
-            else pagoDAO.registrar(original, pago);
+            if (!servicioPagos.confirmar(original, pago, valor)) return;
         } catch (IllegalArgumentException | IllegalStateException e) {
-            if (recargar(original, true)) mensaje(e.getMessage(), true);
+            if (recargar(original)) mensaje(e.getMessage(), true);
             return;
         } catch (SQLException e) {
             e.printStackTrace();
-            if (recargar(original, true)) mensaje("No se pudo confirmar el cambio. Verificá el historial antes de reintentar.", true);
+            recargar(original);
+            mensaje("No se pudo confirmar el cambio. Verificá el historial antes de reintentar.", true);
             return;
         }
-        if (!edicion) borradores.remove(original.getId());
-        if (recargar(original, true)) {
+        if (recargar(original)) {
             mensaje((edicion ? "Pago modificado" : "Pago registrado") + "   ·   Venta #" + original.getId()
                     + "   ·   " + dinero(Importes.centavos(valor.getAsDouble()))
                     + (edicion ? "   ·   Se conservó la fecha original." : ""), false);

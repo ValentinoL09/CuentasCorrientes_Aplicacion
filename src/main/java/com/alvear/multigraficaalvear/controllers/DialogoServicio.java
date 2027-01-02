@@ -1,7 +1,10 @@
 package com.alvear.multigraficaalvear.controllers;
 
-import com.alvear.multigraficaalvear.daos.ServicioDAO.*;
 import com.alvear.multigraficaalvear.models.FichaServicio;
+import com.alvear.multigraficaalvear.servicios.CatalogoServicios.Cambio;
+import com.alvear.multigraficaalvear.servicios.CatalogoServicios;
+import com.alvear.multigraficaalvear.servicios.RepositorioServicios.Entrada;
+import com.alvear.multigraficaalvear.servicios.RevisionPrecios;
 import com.alvear.multigraficaalvear.utils.FormatoUtil;
 import com.alvear.multigraficaalvear.utils.Importes;
 import javafx.application.Platform;
@@ -15,8 +18,9 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Objects;
 
-import static com.alvear.multigraficaalvear.controllers.CatalogoServicios.*;
+import static com.alvear.multigraficaalvear.servicios.ConsultaServicios.*;
 import static com.alvear.multigraficaalvear.controllers.Dialogos.*;
+import static com.alvear.multigraficaalvear.controllers.TablaPrecios.*;
 import static com.alvear.multigraficaalvear.controllers.EstiloServicios.importe;
 import static com.alvear.multigraficaalvear.controllers.EstiloVentas.*;
 
@@ -37,7 +41,11 @@ final class DialogoServicio {
     }
 
     private Dialog<ButtonType> dialogo(String titulo, double ancho) {
-        var d = crear(ventana, titulo, ancho);
+        return dialogo(ventana, titulo, ancho);
+    }
+
+    private Dialog<ButtonType> dialogo(Window padre, String titulo, double ancho) {
+        var d = crear(padre, titulo, ancho);
         d.getDialogPane().getStylesheets().add(getClass().getResource(
                 "/com/alvear/multigraficaalvear/css/servicios.css").toExternalForm());
         return d;
@@ -52,8 +60,9 @@ final class DialogoServicio {
         } catch (IllegalArgumentException ex) {
             error(aviso, d, ex.getMessage());
         } catch (SQLException ex) {
-            error(aviso, d, "No se guardó el cambio. Revisá el acceso a la base de datos.");
+            error(aviso, d, "No se pudo confirmar el cambio. Revisá la lista antes de repetirlo.");
         }
+        ajustarAltura(d);
         return false;
     }
 
@@ -147,103 +156,119 @@ final class DialogoServicio {
 
     private static String total(int n) { return n + (n == 1 ? " servicio" : " servicios"); }
 
-    private static ScrollPane desplazar(VBox filas, double altura) {
-        var scroll = new ScrollPane(filas);
-        scroll.setFitToWidth(true);
-        scroll.setPrefViewportHeight(Math.min(altura, 250));
-        scroll.getStyleClass().add("filas-servicios");
-        return scroll;
-    }
-
-    private static HBox precios(String nombre, String anterior, String nuevo) {
-        var titulo = texto(nombre, "negrita");
-        titulo.setMinWidth(0);
-        titulo.setTooltip(new Tooltip(nombre));
-        titulo.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(titulo, Priority.ALWAYS);
-        var valor = texto(anterior, "ayuda");
-        var finalizado = texto(nuevo, "resaltado");
-        for (var l : List.of(valor, finalizado)) {
-            l.setAlignment(Pos.CENTER_RIGHT);
-            l.setMinWidth(155);
-            l.setTooltip(new Tooltip(l.getText()));
-        }
-        var fila = new HBox(10, titulo, valor, finalizado);
-        fila.setAlignment(Pos.CENTER_LEFT);
-        fila.setMinHeight(39);
-        fila.getStyleClass().add("fila-precio");
-        return fila;
-    }
-
-    Cambio revisar(Cambio cambio) {
-        int n = cambio.ediciones().size();
-        var d = dialogo("Revisar cambios", 680);
-        var filas = new VBox(precios("Servicio", "Precio actual", "Precio nuevo"));
-        filas.setId("revisionPrecios");
-        for (var x : cambio.ediciones()) filas.getChildren().add(
-                precios(x.antes().nombre(), importe(x.antes()), importe(x.despues())));
-        d.getDialogPane().setContent(new VBox(13, parrafo("Revisar cambios", "titulo-edicion"),
-                parrafo(cambio.titulo() + " · " + total(n), "ayuda"), desplazar(filas, 40 * (n + 1)),
-                parrafo("Se ajustan solo los servicios de esta lista, incluidos los que ocultaste con el filtro. " +
-                        "Podés deshacer el lote desde Últimos cambios.", "proteccion"), aviso));
+    Cambio revisar(RevisionPrecios revision) {
+        var d = dialogo("Revisar cambios", 750);
         var volver = boton(d, "Volver", ButtonBar.ButtonData.CANCEL_CLOSE, "limpiar");
-        var aplicar = boton(d, "Aplicar a " + total(n), ButtonBar.ButtonData.OK_DONE, "confirmar");
+        var aplicar = boton(d, "Aplicar a " + total(revision.cantidad()), ButtonBar.ButtonData.OK_DONE, "confirmar");
         aplicar.setId("btnAplicar");
+        // La cantidad puede cambiar sin que JavaFX recalcule el ancho del botón.
+        ButtonBar.setButtonUniformSize(aplicar, false);
+        aplicar.setPrefWidth(214);
+        volver.setPrefWidth(124);
         aplicar.setDefaultButton(false);
         volver.setDefaultButton(true);
+        var panel = new PanelRevisionPrecios(revision, aplicar, aviso, ventana);
+        d.getDialogPane().setContent(panel);
         aplicar.addEventFilter(ActionEvent.ACTION, e -> {
-            if (!intentar(d, () -> catalogo.aplicar(cambio))) e.consume();
+            if (!intentar(d, () -> catalogo.aplicar(revision.confirmar()))) e.consume();
         });
+        d.setOnShown(e -> ajustarAltura(d));
         d.showAndWait();
         return resultado;
     }
 
+    private boolean confirmarDeshacer(Window padre, Cambio cambio) {
+        var d = dialogo(padre, "Deshacer cambio", 750);
+        var x = cambio.ediciones().get(0);
+        var n = cambio.ediciones().size();
+        String mensaje = x.antes() == null ? "Se quitará del catálogo el servicio agregado."
+                : x.despues() == null ? "Se recuperará el servicio eliminado."
+                : n == 1 ? "Se restaurará la ficha anterior." : "Se restaurarán juntos los " + n + " precios.";
+        d.getDialogPane().setContent(new VBox(12, parrafo("¿Deshacer este cambio?", "titulo-edicion"),
+                parrafo(cambio.titulo() + " · " + total(n), "ayuda"),
+                desplazar(detalle(cambio, true), n == 1 ? 145 : 42 + 66.0 * n), parrafo(mensaje, "proteccion")));
+        var cancelar = boton(d, "Cancelar", ButtonBar.ButtonData.CANCEL_CLOSE, "limpiar");
+        var aceptar = boton(d, "Deshacer", ButtonBar.ButtonData.OK_DONE, "confirmar");
+        aceptar.setDefaultButton(false);
+        cancelar.setDefaultButton(true);
+        d.setOnShown(e -> ajustarAltura(d));
+        return d.showAndWait().map(t -> t.getButtonData() == ButtonBar.ButtonData.OK_DONE).orElse(false);
+    }
+
     Cambio historial() {
-        var d = dialogo("Últimos cambios", 590);
+        var d = dialogo("Últimos cambios", 750);
         var filas = new VBox(8);
+        var scroll = desplazar(filas, catalogo.historial().size() * 81.0);
         var cuerpo = new VBox(14, parrafo("Últimos cambios", "titulo-edicion"),
                 parrafo("Hasta cinco cambios por sesión. Para cada servicio, deshacé primero el más reciente.", "ayuda"));
         if (catalogo.historial().isEmpty()) cuerpo.getChildren().add(parrafo("Todavía no hay cambios.", "proteccion"));
         for (var cambio : catalogo.historial()) {
-            var x = cambio.ediciones().get(0);
-            boolean lote = cambio.ediciones().size() > 1;
-            String nombre = lote ? total(cambio.ediciones().size()) :
-                    (x.antes() == null ? x.despues() : x.antes()).nombre();
-            String detalle = cambio.titulo();
-            if (!lote && x.antes() != null && x.despues() != null) {
-                if (!Objects.equals(x.antes().precio(), x.despues().precio()))
-                    detalle += " · " + importe(x.antes()) + " → " + importe(x.despues());
-                else if (!Objects.equals(x.antes().nombre(), x.despues().nombre()))
-                    detalle += " · " + x.despues().nombre();
-                else if (!Objects.equals(x.antes().icono(), x.despues().icono()))
-                    detalle += " · Ícono " + IconoServicio.descripcion(x.despues().icono());
-                else detalle += " · " + x.despues().grupo();
-            }
-            var datos = new VBox(3, texto(nombre, "negrita"), texto(detalle, "ayuda"));
-            datos.setMinWidth(0);
-            HBox.setHgrow(datos, Priority.ALWAYS);
-            var b = new Button("Deshacer");
-            b.getStyleClass().addAll("accion-venta", "deshacer");
-            b.setMinWidth(Region.USE_PREF_SIZE);
-            boolean usado = x.antes() == null && lista.stream().anyMatch(s -> s.id() == x.id() && s.ventas() > 0);
-            b.setDisable(!catalogo.reversible(cambio) || usado);
-            if (usado) datos.getChildren().add(texto("Tiene ventas asociadas.", "ayuda"));
-            b.setOnAction(e -> {
-                if (!confirmar(padre(b), "¿Deshacer este cambio?", cambio.titulo() + " · " + nombre +
-                        (x.antes() == null ? ". Se quitará el servicio agregado." : ". Se recuperarán los datos anteriores."),
-                        "Deshacer", false)) return;
-                if (intentar(d, () -> { catalogo.deshacer(cambio); return cambio; })) d.close();
-            });
-            var fila = new HBox(12, datos, b);
-            fila.setAlignment(Pos.CENTER_LEFT);
-            fila.getStyleClass().add("revision");
-            filas.getChildren().add(fila);
+            filas.getChildren().add(filaHistorial(d, cambio, filas, scroll));
         }
-        if (!filas.getChildren().isEmpty()) cuerpo.getChildren().add(desplazar(filas, filas.getChildren().size() * 72));
+        if (!filas.getChildren().isEmpty()) cuerpo.getChildren().add(scroll);
         cuerpo.getChildren().add(aviso);
         d.getDialogPane().setContent(cuerpo);
         boton(d, "Cerrar", ButtonBar.ButtonData.CANCEL_CLOSE, "limpiar");
         d.showAndWait();
         return resultado;
+    }
+
+    private VBox filaHistorial(Dialog<ButtonType> d, Cambio cambio, VBox filas, ScrollPane scroll) {
+        var x = cambio.ediciones().get(0);
+        boolean lote = cambio.ediciones().size() > 1;
+        String nombre = lote ? total(cambio.ediciones().size()) :
+                codigo(x.id()) + " · " + (x.antes() == null ? x.despues() : x.antes()).nombre();
+        String detalle = cambio.titulo();
+        if (!lote && x.antes() != null && x.despues() != null) {
+            if (!Objects.equals(x.antes().precio(), x.despues().precio()))
+                detalle += " · " + importe(x.antes()) + " → " + importe(x.despues());
+            else if (!Objects.equals(x.antes().nombre(), x.despues().nombre()))
+                detalle += " · " + x.despues().nombre();
+            else if (!Objects.equals(x.antes().icono(), x.despues().icono()))
+                detalle += " · Ícono " + IconoServicio.descripcion(x.despues().icono());
+            else detalle += " · " + x.despues().grupo();
+        }
+        var tituloFila = texto(nombre, "negrita");
+        tituloFila.setTooltip(new Tooltip(nombre));
+        var subtitulo = texto(detalle, "ayuda");
+        subtitulo.setTooltip(new Tooltip(detalle));
+        var datos = new VBox(3, tituloFila, subtitulo);
+        datos.setMinWidth(0);
+        HBox.setHgrow(datos, Priority.ALWAYS);
+        var deshacer = new Button("Deshacer");
+        deshacer.getStyleClass().addAll("accion-venta", "accion-historial", "deshacer");
+        boolean usado = x.antes() == null && lista.stream().anyMatch(s -> s.id() == x.id() && s.ventas() > 0);
+        deshacer.setDisable(!catalogo.reversible(cambio) || usado);
+        if (usado) datos.getChildren().add(texto("Tiene ventas asociadas.", "ayuda"));
+        else if (deshacer.isDisabled()) datos.getChildren().add(texto("Hay un cambio posterior en ese servicio.", "ayuda"));
+        deshacer.setOnAction(e -> {
+            if (!confirmarDeshacer(padre(deshacer), cambio)) return;
+            if (intentar(d, () -> { catalogo.deshacer(cambio); return cambio; })) d.close();
+        });
+        var ver = new Button("Ver detalle");
+        ver.getStyleClass().addAll("accion-venta", "accion-historial", "ver-detalle");
+        ver.setAccessibleText("Ver detalle de " + nombre + " · " + cambio.titulo());
+        var fila = new HBox(12, datos, ver, deshacer);
+        fila.setAlignment(Pos.CENTER_LEFT);
+        fila.getStyleClass().add("revision");
+        var bloque = new VBox(9, fila);
+        bloque.setMinWidth(0);
+        ver.setOnAction(e -> {
+            if (bloque.getChildren().size() == 1) {
+                bloque.getChildren().add(TablaPrecios.detalle(cambio, false));
+                ver.setText("Ocultar detalle");
+                scroll.setPrefViewportHeight(245);
+                ajustarAltura(d);
+                Platform.runLater(() -> {
+                    double rango = filas.getHeight() - scroll.getViewportBounds().getHeight();
+                    if (rango > 0) scroll.setVvalue(Math.min(1, bloque.getLayoutY() / rango));
+                });
+            } else {
+                bloque.getChildren().remove(1);
+                ver.setText("Ver detalle");
+            }
+            ver.setAccessibleText(ver.getText() + " de " + nombre + " · " + cambio.titulo());
+        });
+        return bloque;
     }
 }

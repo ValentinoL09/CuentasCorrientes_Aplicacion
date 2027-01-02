@@ -37,7 +37,7 @@
                         <HBox alignment="CENTER_LEFT" spacing="9">
                             <HBox fx:id="buscador" styleClass="buscador" alignment="CENTER_LEFT" spacing="7" HBox.hgrow="ALWAYS" minWidth="0">
                                 <TextField fx:id="txtBuscar" minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS"
-                                    accessibleText="Buscar por nombre, categoría o número de servicio" promptText="Buscar servicio o categoría"/>
+                                    accessibleText="Buscar por nombre, categoría o número de servicio" promptText="Nombre, categoría o número"/>
                                 <Button fx:id="btnLimpiar" text="×" accessibleText="Borrar búsqueda" onAction="#limpiar" styleClass="borrar"/>
                             </HBox>
                             <ComboBox fx:id="categoria" accessibleText="Filtrar categorías" styleClass="orden"/>

@@ -1,33 +1,25 @@
 package com.alvear.multigraficaalvear.daos;
 
-import com.alvear.multigraficaalvear.config.DatabaseConnection;
+import com.alvear.multigraficaalvear.config.FuenteConexion;
 import com.alvear.multigraficaalvear.config.Transaccion;
 import com.alvear.multigraficaalvear.models.FichaServicio;
 import com.alvear.multigraficaalvear.models.Servicio;
+import com.alvear.multigraficaalvear.servicios.RepositorioServicios;
 import com.alvear.multigraficaalvear.utils.Importes;
 
 import java.sql.*;
 import java.time.LocalDate;
 import java.util.*;
 
-public class ServicioDAO {
-    private final Connection connection;
+public class ServicioDAO implements RepositorioServicios {
+    private final FuenteConexion fuente;
 
-    public ServicioDAO() { this(DatabaseConnection.getInstance().getConnection()); }
-    public ServicioDAO(Connection connection) { this.connection = connection; }
-
-    public record Uso(int venta, LocalDate fecha, String cliente, long minimo, long maximo) {}
-    public record Entrada(FichaServicio ficha, int ventas, List<Uso> recientes) {
-        public int id() { return ficha.id(); }
+    public ServicioDAO(FuenteConexion fuente) {
+        this.fuente = fuente;
     }
 
-    public record Edicion(FichaServicio antes, FichaServicio despues) {
-        public Edicion {
-            if (antes == null && despues == null || antes != null && despues != null && antes.id() != despues.id())
-                throw new IllegalArgumentException("La edición no corresponde al servicio.");
-        }
-        public int id() { return (antes != null ? antes : despues).id(); }
-        public Edicion inversa() { return new Edicion(despues, antes); }
+    public ServicioDAO(Connection connection) {
+        this(() -> connection);
     }
 
     private static FichaServicio leer(ResultSet rs) throws SQLException {
@@ -37,7 +29,7 @@ public class ServicioDAO {
                 importe, rs.getString("detalle"), rs.getString("icono"));
     }
 
-    private List<FichaServicio> listar() throws SQLException {
+    private List<FichaServicio> listar(Connection connection) throws SQLException {
         var lista = new ArrayList<FichaServicio>();
         try (var p = connection.prepareStatement("SELECT * FROM servicios ORDER BY nombre, id");
              var r = p.executeQuery()) {
@@ -46,17 +38,15 @@ public class ServicioDAO {
         return lista;
     }
 
-    public List<Servicio> listarTodos() {
-        try {
-            return listar().stream().map(f -> new Servicio(f.id(), f.nombre(), f.categoria(),
-                    f.precio() == null ? 0 : f.precio(), f.icono())).toList();
-        } catch (SQLException e) {
-            throw new IllegalStateException("No se pudo consultar el catálogo.", e);
-        }
+    public List<Servicio> listarTodos() throws SQLException {
+        return listar(fuente.obtener()).stream().map(f -> new Servicio(f.id(), f.nombre(), f.categoria(),
+                f.precio() == null ? 0 : f.precio(), f.icono())).toList();
     }
 
     /** Un servicio repetido en distintos renglones de una venta cuenta una sola vez. */
+    @Override
     public List<Entrada> catalogo() throws SQLException {
+        var connection = fuente.obtener();
         String sql = """
                 WITH usos AS (
                     SELECT d.servicio_id, v.id, v.fecha, c.nombre_empresa,
@@ -81,11 +71,11 @@ public class ServicioDAO {
                         Importes.centavos(r.getDouble("minimo")), Importes.centavos(r.getDouble("maximo"))));
             }
         }
-        return listar().stream().map(f -> new Entrada(f, cantidades.getOrDefault(f.id(), 0),
+        return listar(connection).stream().map(f -> new Entrada(f, cantidades.getOrDefault(f.id(), 0),
                 List.copyOf(ventas.getOrDefault(f.id(), List.of())))).toList();
     }
 
-    private FichaServicio buscar(int id) throws SQLException {
+    private FichaServicio buscar(Connection connection, int id) throws SQLException {
         try (var p = connection.prepareStatement("SELECT * FROM servicios WHERE id=?")) {
             p.setInt(1, id);
             try (var r = p.executeQuery()) { return r.next() ? leer(r) : null; }
@@ -93,22 +83,24 @@ public class ServicioDAO {
     }
 
     /** Se vuelve a verificar cada fila dentro de la transacción, incluso al deshacer. */
+    @Override
     public List<Edicion> aplicar(List<Edicion> cambios) throws SQLException {
         if (cambios.isEmpty()) throw new IllegalArgumentException("No hay cambios para guardar.");
         var guardados = new ArrayList<Edicion>();
+        var connection = fuente.obtener();
         Transaccion.ejecutar(connection, () -> {
             var ids = new HashSet<Integer>();
             for (var c : cambios) {
                 if (!ids.add(c.id())) throw new IllegalArgumentException("Se repitió un servicio.");
-                if (c.id() != 0 && !Objects.equals(c.antes(), buscar(c.id())))
+                if (c.id() != 0 && !Objects.equals(c.antes(), buscar(connection, c.id())))
                     throw new IllegalArgumentException("El catálogo cambió. Volvé a abrir Servicios antes de continuar.");
-                guardados.add(escribir(c));
+                guardados.add(escribir(connection, c));
             }
         });
         return List.copyOf(guardados);
     }
 
-    private Edicion escribir(Edicion cambio) throws SQLException {
+    private Edicion escribir(Connection connection, Edicion cambio) throws SQLException {
         var f = cambio.despues();
         if (f == null) {
             try (var p = connection.prepareStatement(
@@ -152,7 +144,7 @@ public class ServicioDAO {
 
     private boolean guardar(Servicio s, boolean alta, int id) {
         try {
-            var antes = alta ? null : buscar(id);
+            var antes = alta ? null : buscar(fuente.obtener(), id);
             if (!alta && antes == null) return false;
             var f = new FichaServicio(id, s.getNombre(), s.getCategoria(), s.getPrecioSugerido(),
                     antes == null ? null : antes.detalle(), antes == null ? s.getIcono() : antes.icono());
@@ -163,7 +155,7 @@ public class ServicioDAO {
 
     public boolean eliminar(int id) {
         try {
-            aplicar(List.of(new Edicion(buscar(id), null)));
+            aplicar(List.of(new Edicion(buscar(fuente.obtener(), id), null)));
             return true;
         } catch (SQLException | IllegalArgumentException e) { return false; }
     }

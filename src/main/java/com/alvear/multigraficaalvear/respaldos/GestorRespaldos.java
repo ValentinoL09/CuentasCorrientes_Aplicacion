@@ -43,8 +43,18 @@ public final class GestorRespaldos {
             return new Copia(local,tipo,fecha,hash,totales,usb,identidad,enviada,error);
         }
     }
-    public record Panel(Preferencias opciones,List<Copia> copias,boolean conectado,int pendientes,String aviso) {}
-    public record Revision(Path archivo,String hash,String huellaActual,Totales actual,Totales copia) {}
+    public record Diagnostico(boolean bloqueado, String motivo) {
+        public boolean advertencia() { return !bloqueado && !motivo.isEmpty(); }
+    }
+    public record Panel(Preferencias opciones,List<Copia> copias,boolean conectado,int pendientes,String aviso,
+                        Map<Path,Diagnostico> revisiones, Path protegida) {
+        public boolean revisada(Copia c) { return revisiones.containsKey(c.local()); }
+        public boolean bloqueada(Copia c) { return revisada(c) && revisiones.get(c.local()).bloqueado(); }
+        public boolean advertencia(Copia c) { return revisada(c) && revisiones.get(c.local()).advertencia(); }
+        public String motivo(Copia c) { return revisiones.get(c.local()).motivo(); }
+        public boolean protegida(Copia c) { return c.local().equals(protegida); }
+    }
+    public record Revision(Path archivo,String hash,String huellaActual,Totales actual,Totales copia,String advertencia) {}
 
     private static final String FALLO="Falló la copia automática. Revisá la carpeta y el espacio disponible.";
     private static final String MARCA=".multigrafica-destino";
@@ -54,6 +64,10 @@ public final class GestorRespaldos {
     private final boolean prueba;
     private final Clock reloj;
     private final Registro registro;
+    // Última comprobación de esta sesión. Nunca autoriza una recuperación ni una eliminación.
+    private final Map<Path,Diagnostico> revisiones = new HashMap<>();
+    private Path protegida;
+    private boolean historialRevisado;
 
     public GestorRespaldos(Path raiz,String version,boolean prueba) throws IOException {
         this(raiz,version,prueba,Clock.systemDefaultZone());
@@ -68,11 +82,25 @@ public final class GestorRespaldos {
     }
 
     public synchronized Panel panel() {
+        var lista = historial();
+        String aviso = registro.aviso;
+        var ultima = lista.stream().filter(c -> c.tipo()==Tipo.AUTOMATICA).findFirst();
+        var resultado = ultima.map(c -> revisiones.get(c.local()));
+        if (resultado.isPresent() && !resultado.get().motivo().isEmpty()) {
+            aviso = (aviso + (resultado.get().advertencia() ? " La última automática tiene advertencias. "
+                    : " La última automática tiene la recuperación bloqueada. ")
+                    + (protegida == null ? "No hay una automática apta confirmada. Limpieza suspendida. Revisá el espacio disponible." :
+                    "Se conserva la última automática apta.")).trim();
+        }
+        return new Panel(registro.opciones,List.copyOf(lista),disponible(),
+                (int)lista.stream().filter(Copia::pendiente).count(),aviso,Map.copyOf(revisiones),protegida);
+    }
+
+    private List<Copia> historial() {
         var lista=new ArrayList<>(registro.entradas.values());
         Collections.reverse(lista);
         lista.sort(Comparator.comparing(Copia::fecha).reversed());
-        return new Panel(registro.opciones,List.copyOf(lista),disponible(),
-                (int)lista.stream().filter(Copia::pendiente).count(),registro.aviso);
+        return lista;
     }
 
     public synchronized Panel consultar() throws IOException {
@@ -85,6 +113,7 @@ public final class GestorRespaldos {
             }
         }
         if (cambio) registro.guardar();
+        buscarProtegida();
         return panel();
     }
 
@@ -163,6 +192,7 @@ public final class GestorRespaldos {
         if (path.equals(segundo) || (segundo!=null && Files.exists(segundo) && Files.isSameFile(path,segundo))) segundo=null;
         var c=new Copia(path,tipo,reloj.instant(),hash,datos,segundo,o.identidad(),false,"");
         registro.entradas.put(path,c);
+        if (tipo != Tipo.AUTOMATICA) diagnosticar(path);
         registro.guardar();
         return c;
     }
@@ -172,6 +202,7 @@ public final class GestorRespaldos {
         var o=registro.opciones;
         var f=o.frecuencia();
         if (inicio) anteriores();
+        if (inicio || !historialRevisado) buscarProtegida();
         long intervalo=reloj.millis()-registro.ultimaHora;
         boolean vencida=f.horas>0 && (intervalo<0 || intervalo>=Duration.ofHours(f.horas).toMillis());
         if (f!=Frecuencia.MANUAL && (inicio || (cierre && f.alCerrar) || vencida || FALLO.equals(registro.aviso))) {
@@ -234,6 +265,7 @@ public final class GestorRespaldos {
         var datos=comprobar(p,prueba);
         var c=new Copia(p,tipo,Files.getLastModifiedTime(p).toInstant(),huella(p),datos,null,"",false,"");
         registro.entradas.put(p,c);
+        diagnosticar(p);
         registro.guardar();
         return c;
     }
@@ -245,7 +277,9 @@ public final class GestorRespaldos {
             if (!huella(p).equals(c.hash()) || !comprobar(p,prueba).equals(c.totales()))
                 throw new IOException("El archivo cambió desde la última verificación.");
         } catch (Exception ex) {
+            revisiones.put(p,new Diagnostico(true,"Archivo no disponible o modificado."));
             registro.entradas.put(p,c.estado(c.enviada(),"La copia local no está disponible o cambió."));
+            if (p.equals(protegida)) buscarProtegida();
             registro.guardar();
             throw ex;
         }
@@ -255,17 +289,19 @@ public final class GestorRespaldos {
         }
         var revisada=c.estado(enviada,"");
         registro.entradas.put(p,revisada);
+        diagnosticar(p);
+        if (c.tipo()==Tipo.AUTOMATICA) buscarProtegida();
         registro.guardar();
         return revisada;
     }
 
     public synchronized Revision revisar(Path p) throws Exception {
         var c=verificarCopia(p);
-        validarParaRecuperar(p);
+        String advertencia = validarParaRecuperar(p);
         String marca=cambios(base);
         try (var db=abrir(base,true);var st=db.createStatement()) {
             esquema(st,prueba,false);
-            return new Revision(p,c.hash(),marca,totales(st),c.totales());
+            return new Revision(p,c.hash(),marca,totales(st),c.totales(),advertencia);
         }
     }
 
@@ -308,18 +344,61 @@ public final class GestorRespaldos {
         if (hubo) { registro.guardar(); limpiar(); }
     }
 
+    private boolean diagnosticar(Path archivo) {
+        try {
+            String advertencia = validarParaRecuperar(archivo);
+            revisiones.put(archivo, new Diagnostico(false, advertencia));
+            return advertencia.isEmpty();
+        } catch (Exception ex) {
+            String motivo = ex.getMessage();
+            revisiones.put(archivo, new Diagnostico(true, ex instanceof java.sql.SQLException && motivo != null
+                    && !motivo.isBlank() && !motivo.startsWith("[") ? motivo : "No se pudieron revisar los datos."));
+            return false;
+        }
+    }
+
+    // Recorrer de más reciente a más antigua, también al reiniciar o reconectar el USB.
+    // La elegida protege únicamente a partir de una lectura nueva del archivo real.
+    private void buscarProtegida() {
+        historialRevisado = true;
+        protegida = null;
+        for (var c : historial()) {
+            if (c.tipo()!=Tipo.AUTOMATICA) continue;
+            Path p = c.local();
+            try {
+                if (c.error().isBlank() && comprobar(p,prueba).equals(c.totales())
+                        && huella(p).equals(c.hash())) {
+                    if (diagnosticar(p)) {
+                        protegida = p;
+                        return;
+                    }
+                    continue;
+                }
+            } catch (Exception ex) {
+                // Una unidad desconectada o un error de lectura nunca habilitan el borrado.
+            }
+            String error = "No se pudo verificar el archivo. Volvé a verificarlo.";
+            revisiones.put(p,new Diagnostico(true,error));
+            if (c.error().isBlank()) registro.entradas.put(p,c.estado(c.enviada(),error));
+        }
+    }
+
     private void limpiar() throws IOException {
+        buscarProtegida();
+        if (protegida == null) return;
         int n=0;
-        for (var c:panel().copias()) {
+        for (var c:historial()) {
             if (c.tipo()!=Tipo.AUTOMATICA || !c.error().isBlank() || c.pendiente()) continue;
             Path p=c.local();
             if (!p.getFileName().toString().matches("Multigrafica_Auto_\\d{4}-\\d\\d-\\d\\d_\\d\\d-\\d\\d-\\d\\d_[0-9a-f]{8}\\.db"))
                 continue;
             try {
                 if (!Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS) || !huella(p).equals(c.hash())) continue;
-                if (++n<=registro.opciones.conservar()) continue;
+                if (++n<=registro.opciones.conservar() || p.equals(protegida)) continue;
+                archivo(p);
                 Files.delete(p);
                 registro.entradas.remove(p);
+                revisiones.remove(p);
             } catch (Exception ex) {
                 registro.aviso="No se pudo completar la limpieza de copias automáticas.";
             }

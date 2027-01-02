@@ -123,10 +123,10 @@ final class Comprobacion {
         }
     }
 
-    static void validarParaRecuperar(Path archivo) throws SQLException {
+    static String validarParaRecuperar(Path archivo) throws SQLException {
         try (var db = abrir(archivo, true); var st = db.createStatement()) {
             st.execute("PRAGMA trusted_schema=OFF");
-            ValidadorRecuperacion.validar(st);
+            return ValidadorRecuperacion.validar(st);
         }
     }
 }

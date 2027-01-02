@@ -60,16 +60,17 @@ public class Venta {
     }
 
     // Para un abono nuevo el importe anterior es cero.
-    public double recibidoConCambio(double anterior, double nuevo) {
+    public CobroVenta cobroConCambio(double anterior, double nuevo) {
         long importe = Importes.validar(nuevo);
         if (importe <= 0) throw new IllegalArgumentException("El pago debe ser mayor a cero.");
         long otrosPagos = Importes.centavos(montoRecibido) - Importes.centavos(anterior);
         if (otrosPagos < 0) throw new IllegalArgumentException("El historial no coincide con el total cobrado.");
-        long maximo = Importes.centavos(montoTotal) - otrosPagos;
+        long total = Importes.centavos(montoTotal);
+        long maximo = total - otrosPagos;
         if (importe > maximo) {
             throw new IllegalArgumentException("El pago no puede superar $ " + Importes.formato(maximo / 100.0) + ".");
         }
-        return (otrosPagos + importe) / 100.0;
+        return new CobroVenta(total, otrosPagos + importe);
     }
 
     public LocalDate getFecha() { return fecha; }

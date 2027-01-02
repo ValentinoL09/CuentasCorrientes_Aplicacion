@@ -1,8 +1,10 @@
 package com.alvear.multigraficaalvear.controllers;
 
+import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
+import javafx.stage.Screen;
 import javafx.stage.Window;
 import java.util.Objects;
 
@@ -66,6 +68,36 @@ final class Dialogos {
         aviso.setVisible(true);
         aviso.setManaged(true);
         d.getDialogPane().getScene().getWindow().sizeToScene();
+    }
+
+    static ScrollPane conDesplazamiento(VBox cuerpo, Window ventana) {
+        cuerpo.setPadding(new Insets(3));
+        // Un DialogPane usa la altura preferida del contenido, incluso con un máximo menor.
+        double limite = pantalla(ventana).getVisualBounds().getHeight() - 170;
+        var area = new ScrollPane(cuerpo) {
+            @Override protected double computePrefHeight(double ancho) {
+                return Math.min(limite, super.computePrefHeight(ancho));
+            }
+        };
+        area.setMinHeight(0);
+        area.getStyleClass().add("formulario-cliente");
+        area.setFitToWidth(true);
+        area.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        return area;
+    }
+
+    static Screen pantalla(Window w) {
+        return Screen.getScreensForRectangle(w.getX(), w.getY(), w.getWidth(), w.getHeight())
+                .stream().findFirst().orElse(Screen.getPrimary());
+    }
+
+    static void ajustarAltura(Dialog<?> dialogo) {
+        if (!dialogo.isShowing()) return;
+        var w = dialogo.getDialogPane().getScene().getWindow();
+        w.sizeToScene();
+        var limites = pantalla(w).getVisualBounds();
+        if (w.getY() + w.getHeight() > limites.getMaxY())
+            w.setY(Math.max(limites.getMinY(), limites.getMaxY() - w.getHeight() - 8));
     }
 
     static Window padre(Node n) { return n.getScene().getWindow(); }

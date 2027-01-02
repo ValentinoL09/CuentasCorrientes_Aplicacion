@@ -7,7 +7,7 @@ La aplicación se instala en una carpeta de escritura local. El archivo Iniciar.
 Usá un JDK 17 o posterior en Windows x64. Desde la raíz del proyecto, compilá con Maven y usá un directorio de salida nuevo fuera del repositorio. Ejemplo para PowerShell con dos compilaciones de prueba de la misma aplicación.
 
 ```powershell
-mvn clean package
+.\mvnw.cmd -B -ntp -Pcobertura clean verify
 $jar = "target/bd_MultiGraficaAlvear-1.0-SNAPSHOT.jar"
 java -cp target/classes distribucion/Empaquetar.java demo $jar $jar ..\DemoLocal
 ```
@@ -37,6 +37,16 @@ java -cp target/classes distribucion/Empaquetar.java estable $jar $version $nota
 - El iniciador conserva el JAR anterior. El nuevo proceso confirma la versión con un cambio atómico de la ficha activa cuando abre la ventana y puede leer el resumen. Si termina antes de confirmar, se vuelve a abrir la versión anterior. El programa nunca restaura una copia de la base automáticamente.
 - Esta primera versión del actualizador admite únicamente cambios compatibles con el esquema 1 y el iniciador existente. Un cambio de esquema incompatible o del propio iniciador requiere un plan de migración independiente. La prueba local no valida la conectividad de GitHub ni los permisos de la máquina de destino.
 
+## Ensayo previo a una publicación estable
+
+1. Anotá la versión de origen, el identificador del código candidato y la versión de destino. Prepará una instalación aislada con datos ficticios, una copia independiente y la misma clave pública que corresponda al canal de la prueba.
+2. Registrá una venta de $100.000 con $60.000 de seña. Al día siguiente cargá otro pago de $20.000. Anotá los identificadores, las fechas, los dos movimientos y el saldo de $20.000.
+3. Probá el paquete candidato en un entorno de ensayo antes de ofrecerlo como estable. La demo local permite comprobar el mecanismo de actualización con dos JAR. Sus números de versión y su clave son de prueba. Para comprobar la descarga real, repetí el recorrido desde una instalación compatible cuando la entrega esté disponible en el canal correspondiente.
+4. Al reiniciar, verificá la versión activa, la copia previa y los mismos movimientos. Para esa venta, caja debe mostrar $60.000 cobrados el primer día y $20.000 el segundo. Volvé a abrir el programa y comprobá el saldo.
+5. En otra carpeta aislada, restaurá una copia y repetí la comparación. Volver al JAR anterior y recuperar la base son operaciones independientes. Si falla la recuperación o los importes difieren, detené el despliegue y conservá los archivos originales.
+
+Los flujos de publicación del repositorio corresponden a entregas concretas. Cada nueva entrega requiere comprobar su propia ficha firmada y su JAR. El flujo de pruebas de una rama o de un pull request solo genera informes.
+
 ## Demo 04 con descarga desde GitHub
 
 El comando `java -cp target/classes distribucion/Empaquetar.java internet $jar $jar ..\DemoInternet` crea un conjunto de tres archivos en la subcarpeta `publicar`. El ZIP de inicio contiene la versión 1.0.0. La ficha y el JAR de la 1.0.1 se descargan desde la etiqueta de prueba `v1.0.1-prueba.1`. Esta demo solo consulta esa etiqueta, con su propia clave pública. Cada empaquetado genera un par temporal distinto. Conservá juntos los tres archivos de una misma ejecución.
@@ -54,7 +64,7 @@ El titular firma localmente el paquete. Las herramientas de escritorio de `distr
 El flujo de publicación comprueba los archivos firmados y publica solo `actualizacion.mg` y `Multigrafica-1.0.1.jar`. Los identificadores temporales de objetos del flujo corresponden a esta entrega. Para verificarla después de su publicación, descargá ambos adjuntos desde GitHub Releases a una carpeta nueva y comprobá los hashes con los valores del flujo. Desde la raíz del proyecto, en PowerShell con Java 17 y Maven, ejecutá lo siguiente. El último argumento comprueba la oferta de actualización en línea mientras 1.0.1 sea la última versión estable. Omitilo para la comprobación local.
 
 ```powershell
-mvn clean test
+.\mvnw.cmd clean test
 $dir = "..\Entrega-1.0.1"
 java "-Dfile.encoding=UTF-8" -cp "target/classes;$dir\Multigrafica-1.0.1.jar" distribucion/VerificarEntrega.java $dir 1.0.1 1.0.0
 ```

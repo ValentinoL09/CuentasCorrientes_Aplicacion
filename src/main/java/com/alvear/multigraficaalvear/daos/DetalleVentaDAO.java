@@ -1,6 +1,6 @@
 package com.alvear.multigraficaalvear.daos;
 
-import com.alvear.multigraficaalvear.config.DatabaseConnection;
+import com.alvear.multigraficaalvear.config.FuenteConexion;
 import com.alvear.multigraficaalvear.models.DetalleVenta;
 
 import java.sql.Connection;
@@ -12,17 +12,18 @@ import java.util.List;
 
 public class DetalleVentaDAO {
 
-    private final Connection connection;
+    private final FuenteConexion fuente;
 
-    public DetalleVentaDAO() {
-        this(DatabaseConnection.getInstance().getConnection());
+    public DetalleVentaDAO(FuenteConexion fuente) {
+        this.fuente = fuente;
     }
 
     DetalleVentaDAO(Connection connection) {
-        this.connection = connection;
+        this(() -> connection);
     }
 
     void insertar(int ventaId, DetalleVenta detalle) throws SQLException {
+        var connection = fuente.obtener();
         String sql = "INSERT INTO detalle_ventas (venta_id, servicio_id, cantidad, precio_unitario) VALUES (?, ?, ?, ?)";
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setInt(1, ventaId);
@@ -34,6 +35,7 @@ public class DetalleVentaDAO {
     }
 
     public List<DetalleVenta> listarPorVenta(int ventaId) throws SQLException {
+        var connection = fuente.obtener();
         List<DetalleVenta> detalles = new ArrayList<>();
         String sql = "SELECT d.id, d.venta_id, d.servicio_id, d.cantidad, d.precio_unitario, COALESCE(d.nombre_servicio, s.nombre, 'Servicio eliminado #' || d.servicio_id) AS nombre_servicio " +
                      "FROM detalle_ventas d " +

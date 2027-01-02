@@ -108,3 +108,37 @@
 .clientes #listaClientes .scroll-bar:vertical .increment-arrow,
 .clientes #listaClientes .scroll-bar:vertical .decrement-arrow { -fx-shape:""; -fx-padding:0; }
 .clientes .buscador .text-field { -fx-alignment:center-left; }
+
+/* Las coincidencias quedan dentro de la ficha. Solo el CUIT impide guardar. */
+.dialogo-cliente .formulario-cliente, .dialogo-cliente .formulario-cliente > .viewport {
+    -fx-background-color:white; -fx-background-insets:0;
+}
+.dialogo-cliente .formulario-cliente { -fx-padding:0; }
+.dialogo-cliente .coincidencias {
+    -fx-background-color:white; -fx-background-radius:12; -fx-border-color:#dacdf6; -fx-border-radius:12;
+}
+.dialogo-cliente .coincidencias .cabecera {
+    -fx-background-color:#f5f1ff; -fx-background-radius:11 11 0 0; -fx-padding:9 14;
+}
+.dialogo-cliente .coincidencias .cabecera .negrita { -fx-text-fill:#562ba8; }
+.dialogo-cliente .coincidencias:bloqueo { -fx-border-color:#f1c1d0; }
+.dialogo-cliente .coincidencias:bloqueo .cabecera { -fx-background-color:#fff0f4; }
+.dialogo-cliente .coincidencias:bloqueo .cabecera .label { -fx-text-fill:#9d1e46; }
+.dialogo-cliente .coincidencias .ayuda { -fx-font-size:12; }
+.dialogo-cliente .coincidencias .list-view, .dialogo-cliente .coincidencias .list-cell {
+    -fx-padding:0; -fx-background-insets:0; -fx-background-color:transparent;
+}
+.dialogo-cliente .coincidencias .list-cell:filled {
+    -fx-padding:0 12; -fx-border-width:1 0 0; -fx-border-color:#ece8f4;
+}
+.dialogo-cliente .coincidencias .list-cell:filled:hover { -fx-background-color:#faf8ff; }
+.dialogo-cliente .coincidencias .iniciales {
+    -fx-min-width:34; -fx-max-width:34; -fx-min-height:34; -fx-max-height:34; -fx-alignment:center;
+    -fx-background-radius:20; -fx-text-fill:-tinta;
+    -fx-font-size:12; -fx-font-weight:bold;
+}
+.dialogo-cliente .coincidencias .ver-coincidencia {
+    -fx-text-fill:#6435c6; -fx-font-size:12; -fx-padding:8; -fx-graphic-text-gap:6;
+}
+.dialogo-cliente .coincidencias .ver-coincidencia .trazo { -fx-stroke:#6435c6; }
+.dialogo-cliente .datos-coincidencia { -fx-padding:16; -fx-background-color:#f6f5fa; -fx-background-radius:11; }
